@@ -23,6 +23,18 @@ Copy-Item .env.example .env
 
 Preencha `GATEWAY_TOKEN` com um token de staging e `DB_PASSWORD` com a senha do PostgreSQL local. O back-end usará `GATEWAY_BASE_URL` para o sandbox, `DB_URL` e `DB_USER` para o banco, `CORS_ALLOWED_ORIGIN` para a origem do front-end e `SIMULATION_ENABLED` para o painel de simulação. Mantenha o `.env` local e use dados fictícios.
 
+## Rodar com Docker Compose
+
+Com Docker e Compose disponíveis, copie o `.env.example` como indicado acima. Preencha `GATEWAY_TOKEN` com o token de staging e escolha uma senha para `DB_PASSWORD`. O Compose define o endereço interno do banco automaticamente.
+
+```powershell
+docker compose up --build --wait
+```
+
+Abra [a loja em localhost:8080](http://localhost:8080) e confira [a saúde da API](http://localhost:8080/actuator/health). O Nginx serve o Angular e encaminha as chamadas de API na mesma origem. A porta publicada fica restrita à máquina local. Use `docker compose logs -f` para acompanhar os serviços e `docker compose down` para encerrá-los. O volume nomeado preserva o banco entre execuções.
+
+O GitHub Actions roda a cada push e pull request. Ele executa as verificações do Maven e do Angular, verifica o histórico com Gitleaks e confere a página inicial, a saúde da API e o catálogo na pilha do Compose. Essa verificação usa valores fictícios e dispensa acesso ao sandbox.
+
 ## Rodar e testar o back-end
 
 Com o JDK 25 no PATH, crie um banco PostgreSQL 17 vazio e um usuário com permissão para criar tabelas nele. Execute na raiz do repositório.
