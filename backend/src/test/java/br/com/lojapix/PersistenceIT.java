@@ -11,7 +11,6 @@ import br.com.lojapix.payment.PaymentStatus;
 import br.com.lojapix.product.ProductRepository;
 import jakarta.persistence.EntityManager;
 
-import java.util.UUID;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -22,11 +21,10 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Transactional;
-import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = "gateway.token=integration-test")
 class PersistenceIT {
-    private static PostgreSQLContainer container;
+    private static final PostgresTestDatabase DATABASE = new PostgresTestDatabase();
 
     @Autowired
     private DataSource dataSource;
@@ -45,34 +43,14 @@ class PersistenceIT {
 
     @DynamicPropertySource
     static void configureDatabase(DynamicPropertyRegistry registry) {
-        String url = System.getenv("TEST_DB_URL");
-        String username = System.getenv("TEST_DB_USER");
-        String password = System.getenv("TEST_DB_PASSWORD");
-
-        if (url == null || url.isBlank()) {
-            container = new PostgreSQLContainer("postgres:17.12");
-            container.start();
-            url = container.getJdbcUrl();
-            username = container.getUsername();
-            password = container.getPassword();
-        }
-
-        String schema = "test_" + UUID.randomUUID().toString().replace("-", "");
-        String jdbcUrl = url + (url.contains("?") ? "&" : "?") + "currentSchema=" + schema;
-        String dbUser = username;
-        String dbPassword = password;
-        registry.add("spring.datasource.url", () -> jdbcUrl);
-        registry.add("spring.datasource.username", () -> dbUser);
-        registry.add("spring.datasource.password", () -> dbPassword);
-        registry.add("spring.flyway.default-schema", () -> schema);
+        DATABASE.configure(registry);
     }
 
     @AfterAll
     static void stopContainer() {
-        if (container != null) {
-            container.stop();
-        }
+        DATABASE.stop();
     }
+
 
     @Test
     void flywayCreatesTablesAndSeedsTheCatalog() {

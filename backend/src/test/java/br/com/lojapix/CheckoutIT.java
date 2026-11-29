@@ -1,0 +1,191 @@
+package br.com.lojapix;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import br.com.lojapix.gateway.FakePaymentGateway;
+import br.com.lojapix.gateway.GatewayException;
+import br.com.lojapix.gateway.PaymentGateway;
+import br.com.lojapix.payment.PaymentStatus;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import tools.jackson.databind.ObjectMapper;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "gateway.token=checkout-test")
+class CheckoutIT {
+    private static final PostgresTestDatabase DATABASE = new PostgresTestDatabase();
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final String CHECKOUT = """
+        {"productId":1,"payerName":"Pessoa Teste","payerEmail":"teste@example.test","method":"pix","amountCents":1}
+        """;
+
+    @LocalServerPort
+    private int port;
+
+    @MockitoBean
+    private PaymentGateway gateway;
+
+    @DynamicPropertySource
+    static void configureDatabase(DynamicPropertyRegistry registry) {
+        DATABASE.configure(registry);
+    }
+
+    @AfterAll
+    static void stopDatabase() {
+        DATABASE.stop();
+    }
+
+    @Test
+    void exposesCatalogAndCreatesThenReadsAndReplaysAValidatedCheckout() throws Exception {
+        when(gateway.createPayment(anyLong(), any())).thenAnswer(call ->
+            new FakePaymentGateway().createPayment(call.getArgument(0), call.getArgument(1)));
+
+        String key = key();
+        try (var client = HttpClient.newHttpClient()) {
+            var catalog = send(client, request("/api/products", null).GET().build());
+            assertThat(catalog.statusCode()).isEqualTo(200);
+            var products = JSON.readTree(catalog.body());
+            assertThat(products.size()).isEqualTo(3);
+            assertThat(products.get(0).get("priceCents").asLong()).isEqualTo(1990);
+
+            var created = send(client, post(key, CHECKOUT));
+            assertThat(created.statusCode()).isEqualTo(201);
+            var body = JSON.readTree(created.body());
+            String id = body.get("id").asText();
+            assertThat(body.get("amountCents").asLong()).isEqualTo(1990);
+            assertThat(body.get("status").asText()).isEqualTo("PENDING");
+            assertThat(body.get("pixCode").asText()).startsWith("SIMULATED_PIX_NOT_PAYABLE_");
+            assertThat(created.headers().firstValue("Location")).contains("/api/orders/" + id);
+            assertThat(created.body()).doesNotContain("teste@example.test", key);
+
+            var loaded = send(client, request("/api/orders/" + id, key).GET().build());
+            assertThat(loaded.statusCode()).isEqualTo(200);
+            assertThat(JSON.readTree(loaded.body())).isEqualTo(body);
+            assertThat(send(client, request("/api/orders/" + id, key()).GET().build()).statusCode()).isEqualTo(404);
+            assertThat(send(client, request("/api/orders/" + id, null).GET().build()).statusCode()).isEqualTo(404);
+
+            var replay = send(client, post(key, CHECKOUT));
+            assertThat(replay.statusCode()).isEqualTo(200);
+            assertThat(JSON.readTree(replay.body())).isEqualTo(body);
+            var conflict = send(client, post(key, CHECKOUT.replace("Pessoa Teste", "Outra Pessoa")));
+            assertThat(conflict.statusCode()).isEqualTo(409);
+            verify(gateway).createPayment(1990L, UUID.fromString(id));
+        }
+    }
+
+    @Test
+    void rejectsInvalidCheckoutInputsBeforeCallingGateway() throws Exception {
+        try (var client = HttpClient.newHttpClient()) {
+            assertThat(send(client, post(null, CHECKOUT)).statusCode()).isEqualTo(400);
+            assertThat(send(client, post("short-key", CHECKOUT)).statusCode()).isEqualTo(400);
+            assertThat(send(client, post(key(), CHECKOUT.replace("teste@example.test", "invalid"))).statusCode())
+                .isEqualTo(400);
+            assertThat(send(client, post(key(), CHECKOUT.replace("\"pix\"", "\"card\""))).statusCode())
+                .isEqualTo(400);
+            assertThat(send(client, post(key(), CHECKOUT.replace("\"productId\":1", "\"productId\":999"))).statusCode())
+                .isEqualTo(404);
+        }
+        verifyNoInteractions(gateway);
+    }
+
+    @Test
+    void persistsFailureAndDoesNotResubmitATimedOutPayment() throws Exception {
+        when(gateway.createPayment(anyLong(), any()))
+            .thenThrow(new GatewayException(GatewayException.Reason.TIMEOUT));
+
+        String key = key();
+        try (var client = HttpClient.newHttpClient()) {
+            assertThat(send(client, post(key, CHECKOUT)).statusCode()).isEqualTo(504);
+            assertThat(send(client, post(key, CHECKOUT)).statusCode()).isEqualTo(504);
+            var orderId = ArgumentCaptor.forClass(UUID.class);
+            verify(gateway).createPayment(anyLong(), orderId.capture());
+
+            var stored = send(client, request("/api/orders/" + orderId.getValue(), key).GET().build());
+            assertThat(stored.statusCode()).isEqualTo(200);
+            var body = JSON.readTree(stored.body());
+            assertThat(body.get("status").asText()).isEqualTo("FAILED");
+            assertThat(body.get("paymentStatus").asText()).isEqualTo("FAILED");
+        }
+    }
+
+    @Test
+    void reservesTheKeyBeforeCallingGatewayAndRejectsConcurrentReplay() throws Exception {
+        var gatewayEntered = new CountDownLatch(1);
+        var releaseGateway = new CountDownLatch(1);
+        when(gateway.createPayment(anyLong(), any())).thenAnswer(call -> {
+            gatewayEntered.countDown();
+            assertThat(releaseGateway.await(8, TimeUnit.SECONDS)).isTrue();
+            return new FakePaymentGateway().createPayment(call.getArgument(0), call.getArgument(1));
+        });
+
+        String key = key();
+        try (var client = HttpClient.newHttpClient()) {
+            var first = client.sendAsync(post(key, CHECKOUT), HttpResponse.BodyHandlers.ofString());
+            try {
+                assertThat(gatewayEntered.await(5, TimeUnit.SECONDS)).isTrue();
+                assertThat(send(client, post(key, CHECKOUT)).statusCode()).isEqualTo(409);
+            } finally {
+                releaseGateway.countDown();
+            }
+            assertThat(first.get(5, TimeUnit.SECONDS).statusCode()).isEqualTo(201);
+        }
+        verify(gateway, times(1)).createPayment(anyLong(), any());
+    }
+
+    @Test
+    void persistsAnImmediateApprovalOnBothOrderAndPayment() throws Exception {
+        when(gateway.createPayment(anyLong(), any())).thenReturn(
+            new PaymentGateway.Result("approved-checkout", Optional.of(PaymentStatus.PAID), "test-pix"));
+
+        String key = key();
+        try (var client = HttpClient.newHttpClient()) {
+            var created = send(client, post(key, CHECKOUT));
+            assertThat(created.statusCode()).isEqualTo(201);
+            var id = JSON.readTree(created.body()).get("id").asText();
+            var stored = send(client, request("/api/orders/" + id, key).GET().build());
+            assertThat(stored.statusCode()).isEqualTo(200);
+            var body = JSON.readTree(stored.body());
+            assertThat(body.get("status").asText()).isEqualTo("PAID");
+            assertThat(body.get("paymentStatus").asText()).isEqualTo("PAID");
+        }
+    }
+
+    private HttpRequest post(String key, String body) {
+        return request("/api/orders", key).header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+    }
+
+    private HttpRequest.Builder request(String path, String key) {
+        var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
+            .timeout(Duration.ofSeconds(10));
+        return key == null ? builder : builder.header("Idempotency-Key", key);
+    }
+
+    private static HttpResponse<String> send(HttpClient client, HttpRequest request) throws Exception {
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static String key() {
+        return UUID.randomUUID().toString();
+    }
+}

@@ -39,6 +39,13 @@ public class Payment {
     @Column(nullable = false, length = 128)
     private String idempotencyKey;
 
+    @Column(length = 64)
+    private String checkoutFingerprint;
+
+    @Column(length = 32)
+    private String gatewayFailure;
+
+
     @Column(nullable = false, length = 16)
     private String method;
 
@@ -69,12 +76,46 @@ public class Payment {
     }
 
     public Payment(Order order, String idempotencyKey) {
+        this(order, idempotencyKey, null);
+    }
+
+    public Payment(Order order, String idempotencyKey, String checkoutFingerprint) {
         this.order = order;
         this.idempotencyKey = idempotencyKey;
+        this.checkoutFingerprint = checkoutFingerprint;
         this.gateway = "JUNTOS_SE_FAZ";
         this.method = "pix";
         this.status = PaymentStatus.PENDING;
         this.amountCents = order.getAmountCents();
+    }
+
+    public Order getOrder() {
+        return order;
+    }
+
+    public String getCheckoutFingerprint() {
+        return checkoutFingerprint;
+    }
+
+    public String getGatewayPaymentId() {
+        return gatewayPaymentId;
+    }
+
+    public String getGatewayFailure() {
+        return gatewayFailure;
+    }
+
+    public String getPixCode() {
+        return pixCode;
+    }
+
+    public void recordGatewayPayment(String gatewayPaymentId, String pixCode) {
+        this.gatewayPaymentId = gatewayPaymentId;
+        this.pixCode = pixCode;
+    }
+
+    public void recordGatewayFailure(String gatewayFailure) {
+        this.gatewayFailure = gatewayFailure;
     }
 
     public UUID getId() {

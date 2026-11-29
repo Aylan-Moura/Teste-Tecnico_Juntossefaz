@@ -79,7 +79,7 @@ A máquina preserva o estado atual em transições inválidas e registra a tenta
 |---|---|---|
 | GET | /api/products | Lista produtos |
 | POST | /api/orders | Cria pedido e inicia pagamento (header Idempotency-Key) |
-| GET | /api/orders/:id | Consulta pedido e status (só banco local) |
+| GET | /api/orders/:id | Consulta pedido e status no banco local com a mesma Idempotency-Key |
 | GET | /api/orders | Histórico do usuário logado |
 | POST | /api/orders/:id/simulate | Só staging: aplica approve, decline, cancel ou expire no gateway e atualiza o status pela máquina de estados |
 | POST | /api/webhooks/:gateway | Condicional: só se o gateway enviar eventos |
@@ -110,7 +110,7 @@ sequenceDiagram
   F->>A: GET /api/orders/:id (polling, só banco local)
   A-->>F: Status atual
 ```
-O polling lê só o nosso banco. O GET do gateway não serve: o sandbox não guarda dados e responde sempre `pending`.
+A criação reserva o pedido e a chave no banco antes da chamada externa. O cliente guarda a chave UUID v4 para repetir a criação e consultar seu pedido. A API guarda a chave em hash e uma impressão dos dados validados para detectar reutilização com outro conteúdo. O polling lê só o nosso banco. O GET do gateway não serve: o sandbox não guarda dados e responde sempre `pending`.
 
 ## 8. Segurança (OWASP Top 10, ASVS nível 1, API Security Top 10)
 | Área | Prática |

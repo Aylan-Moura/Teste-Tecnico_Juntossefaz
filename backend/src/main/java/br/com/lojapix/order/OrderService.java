@@ -1,0 +1,148 @@
+package br.com.lojapix.order;
+
+import br.com.lojapix.gateway.GatewayException;
+import br.com.lojapix.gateway.PaymentGateway;
+import br.com.lojapix.payment.Payment;
+import br.com.lojapix.payment.PaymentRepository;
+import br.com.lojapix.payment.PaymentStatus;
+import br.com.lojapix.product.ProductRepository;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class OrderService {
+    private static final Pattern CHECKOUT_KEY = Pattern.compile(
+        "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", Pattern.CASE_INSENSITIVE);
+
+    private final OrderRepository orders;
+    private final ProductRepository products;
+    private final PaymentRepository payments;
+    private final PaymentGateway gateway;
+    private final TransactionTemplate transaction;
+
+    public OrderService(
+        OrderRepository orders, ProductRepository products, PaymentRepository payments, PaymentGateway gateway,
+        PlatformTransactionManager transactionManager
+    ) {
+        this.orders = orders;
+        this.products = products;
+        this.payments = payments;
+        this.gateway = gateway;
+        this.transaction = new TransactionTemplate(transactionManager);
+    }
+
+    public Creation create(String key, CreateOrderRequest request) {
+        if (!isCheckoutKey(key)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key deve ser um UUID v4.");
+        }
+        String normalized = key.toLowerCase(Locale.ROOT);
+        String storedKey = digest(normalized);
+        String fingerprint = digest(String.join("\u0000", normalized, request.productId().toString(),
+            request.payerEmail().strip(), request.payerName().strip()));
+        var attempt = reserve(storedKey, fingerprint, request.productId());
+
+        if (attempt.replay() != null) {
+            return new Creation(attempt.replay(), false);
+        }
+
+        PaymentGateway.Result response;
+        try {
+            response = gateway.createPayment(attempt.amountCents(), attempt.orderId());
+        } catch (GatewayException failure) {
+            transaction.executeWithoutResult(status -> {
+                var payment = payments.findById(attempt.paymentId()).orElseThrow();
+                payment.recordGatewayFailure(failure.reason().name());
+                transition(payment, PaymentStatus.FAILED);
+            });
+            throw failure;
+        }
+
+        return transaction.execute(status -> {
+            var payment = payments.findById(attempt.paymentId()).orElseThrow();
+            payment.recordGatewayPayment(response.gatewayPaymentId(), response.pixCode());
+            response.status().ifPresent(next -> transition(payment, next));
+            return new Creation(OrderResponse.from(payment), true);
+        });
+    }
+
+    public OrderResponse get(UUID orderId, String key) {
+        if (!isCheckoutKey(key)) {
+            throw orderNotFound();
+        }
+        String storedKey = digest(key.toLowerCase(Locale.ROOT));
+        return transaction.execute(status -> payments.findByOrderIdAndIdempotencyKey(orderId, storedKey)
+            .map(OrderResponse::from).orElseThrow(OrderService::orderNotFound));
+    }
+
+    private Attempt reserve(String storedKey, String fingerprint, Long productId) {
+        try {
+            return transaction.execute(status -> {
+                var existing = payments.findByIdempotencyKey(storedKey);
+                if (existing.isPresent()) {
+                    return replay(existing.get(), fingerprint);
+                }
+                var product = products.findById(productId).filter(item -> item.isActive()).orElseThrow(() ->
+                    new ResponseStatusException(HttpStatus.NOT_FOUND, "Produto indisponível."));
+                var order = orders.save(new Order(product));
+                var payment = payments.saveAndFlush(new Payment(order, storedKey, fingerprint));
+                return new Attempt(order.getId(), payment.getId(), payment.getAmountCents(), null);
+            });
+        } catch (DataIntegrityViolationException failure) {
+            // A disputa pela chave reverte a reserva perdedora antes de consultar a reserva vencedora.
+            return transaction.execute(status -> payments.findByIdempotencyKey(storedKey)
+                .map(payment -> replay(payment, fingerprint)).orElseThrow(() -> failure));
+        }
+    }
+
+    private static Attempt replay(Payment payment, String fingerprint) {
+        if (!fingerprint.equals(payment.getCheckoutFingerprint())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "A chave já foi usada com outros dados.");
+        }
+        if (payment.getGatewayFailure() != null) {
+            throw new GatewayException(GatewayException.Reason.valueOf(payment.getGatewayFailure()));
+        }
+        if (payment.getGatewayPaymentId() == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "O processamento desse pagamento está pendente.");
+        }
+        return new Attempt(null, null, 0, OrderResponse.from(payment));
+    }
+
+    private static void transition(Payment payment, PaymentStatus next) {
+        payment.transitionTo(next);
+        payment.getOrder().transitionTo(next);
+    }
+
+    private static boolean isCheckoutKey(String key) {
+        return key != null && CHECKOUT_KEY.matcher(key).matches();
+    }
+
+    private static String digest(String value) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 indisponível.", exception);
+        }
+    }
+
+    private static ResponseStatusException orderNotFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Pedido não encontrado.");
+    }
+
+    public record Creation(OrderResponse order, boolean created) {
+    }
+
+    private record Attempt(UUID orderId, UUID paymentId, long amountCents, OrderResponse replay) {
+    }
+}

@@ -3,6 +3,8 @@ package br.com.lojapix;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.com.lojapix.gateway.GatewayException;
+import br.com.lojapix.shared.ApiExceptionHandler;
+import br.com.lojapix.shared.RequestIdFilter;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -10,19 +12,22 @@ import java.net.http.HttpResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Profile;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "gateway.base-url=https://sandbox.invalid/api",
-    "gateway.token=test-token",
+@SpringBootTest(classes = LojaPixApplicationTests.WebTestConfiguration.class,
+    webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration"
 })
-@Import(LojaPixApplicationTests.TestController.class)
+@ActiveProfiles("web-infrastructure-test")
 class LojaPixApplicationTests {
     @LocalServerPort
     private int port;
@@ -82,6 +87,13 @@ class LojaPixApplicationTests {
 
     private String requestId(HttpResponse<String> response) {
         return response.headers().firstValue("X-Request-Id").orElseThrow();
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableAutoConfiguration
+    @Profile("web-infrastructure-test")
+    @Import({TestController.class, ApiExceptionHandler.class, RequestIdFilter.class})
+    static class WebTestConfiguration {
     }
 
     @RestController

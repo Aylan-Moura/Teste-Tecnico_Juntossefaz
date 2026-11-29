@@ -2,14 +2,20 @@ package br.com.lojapix;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.lojapix.config.GatewayProperties;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.context.TestConfiguration;
 
 class ConfigurationTests {
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-        .withUserConfiguration(LojaPixApplication.class)
-        .withPropertyValues("spring.autoconfigure.exclude="
-            + "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration");
+        .withUserConfiguration(GatewayConfiguration.class);
+
+    @TestConfiguration(proxyBeanMethods = false)
+    @EnableConfigurationProperties(GatewayProperties.class)
+    static class GatewayConfiguration {
+    }
 
     @Test
     void rejectsMissingGatewayToken() {

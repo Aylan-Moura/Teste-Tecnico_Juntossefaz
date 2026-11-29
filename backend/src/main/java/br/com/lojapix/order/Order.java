@@ -65,6 +65,14 @@ public class Order {
         return id;
     }
 
+    public Long getProductId() {
+        return product.getId();
+    }
+
+    public String getCurrency() {
+        return currency;
+    }
+
     public long getAmountCents() {
         return amountCents;
     }

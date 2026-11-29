@@ -40,6 +40,14 @@ Em Linux ou macOS, use `./mvnw` e exporte as mesmas variáveis no ambiente do pr
 
 Na inicialização, o Flyway cria as tabelas e carrega três produtos de exemplo. Com a API rodando, abra `http://localhost:8080/actuator/health` para conferir o status `UP`.
 
+## API de checkout
+
+- `GET /api/products` lista os produtos ativos e seus preços em centavos.
+- `POST /api/orders` recebe `productId`, `payerName`, `payerEmail` e `method` igual a `pix`. Envie `Idempotency-Key` com um UUID v4 aleatório e use dados fictícios. O preço vem do catálogo.
+- `GET /api/orders/{id}` retorna os dados do pedido a partir do PostgreSQL. Envie a mesma chave usada na criação e mantenha-a privada.
+
+A criação retorna `201` e a repetição concluída retorna `200` com a representação atual do mesmo pedido. A chave usada com outros dados ou com um processamento ainda em andamento retorna `409`. Uma falha registrada do gateway é devolvida novamente para a mesma chave. O código Pix retornado é simulado.
+
 ## Testes do back-end
 
 No diretório `backend/`, rode `.\mvnw.cmd test` para os testes HTTP e de configuração. Para a suíte completa, rode `.\mvnw.cmd verify` com Docker em execução. O Testcontainers inicia um PostgreSQL 17.12 para as migrações e os testes de persistência. Os testes usam valores fictícios e rodam sem acesso ao gateway.

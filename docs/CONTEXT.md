@@ -6,6 +6,7 @@ Stack: Java (LTS) + Spring Boot, Angular, PostgreSQL, Flyway, Docker Compose, Gi
 Prazo do desafio: 3 dias úteis. Repositório novo e independente (NÃO é fork).
 
 ## Estado atual
+- T06: catálogo, criação idempotente e consulta protegida de pedidos no banco local.
 - T05: adaptador RestClient, fake e contrato do gateway com WireMock.
 - T04: centavos em long, máquina de estados e mapeamento de status implementados.
 - T03: migrações Flyway, catálogo inicial e repositórios JPA em PostgreSQL.
@@ -23,7 +24,7 @@ Prazo do desafio: 3 dias úteis. Repositório novo e independente (NÃO é fork)
 - Em backend, use o Maven Wrapper com verify para compilar, rodar Checkstyle e testar a persistência. Use Docker ou as variáveis TEST_DB_* conforme o README.
 
 ## Próxima tarefa
-- T06: criar o fluxo de pedidos e pagamentos com catálogo, consulta local e idempotência.
+- T07: integrar o catálogo e o formulário de checkout no Angular.
 
 ## Riscos abertos
 - Webhooks do gateway: não confirmado se existe entrega real (validar na T01)
