@@ -1,31 +1,27 @@
 # Loja digital com checkout Pix
 
-Projeto do desafio Full Stack Júnior da Juntos Se Faz. A aplicação oferece um catálogo de produtos digitais, checkout Pix e acompanhamento do pedido. A integração usa o sandbox Juntos Se Faz, com dados fictícios e sem movimentação de dinheiro.
+Loja de produtos digitais criada para o desafio Full Stack Júnior da Juntos Se Faz. O objetivo é demonstrar o fluxo de uma compra, da seleção do produto à confirmação do pagamento, usando dados fictícios e Pix simulado. [Enunciado do desafio](https://github.com/juntosefaz/Testevagajunior)
 
-## Stack
+## Funcionalidades
 
-Java 25, Spring Boot 4.2.0 e Maven Wrapper no back-end. PostgreSQL 17 e Flyway cuidam da persistência. O front-end usa Angular 22 e TypeScript 6.
+- Catálogo responsivo e checkout Pix com validação dos dados, feedback de carregamento e mensagens de erro.
+- Exibição do código Pix simulado e atualização do status a cada três segundos enquanto o pedido estiver pendente.
+- Painel de sandbox para aprovar, recusar, cancelar ou expirar pagamentos pendentes.
+- Compra como visitante ou com conta. Usuários autenticados podem consultar seu histórico paginado.
+- API com documentação interativa no Swagger UI.
 
-## Estrutura
+## Tecnologias
 
-- `backend/` para a API.
-- `frontend/` para a aplicação Angular.
-- `docs/` para arquitetura, plano e relatórios.
-- `backend/src/test/resources/gateway/` para as fixtures capturadas na T01.
-
-## Ambiente local
-
-Use o arquivo de exemplo para criar a configuração local.
-
-```powershell
-Copy-Item .env.example .env
-```
-
-Preencha `GATEWAY_TOKEN` com um token de staging e `DB_PASSWORD` com a senha do PostgreSQL local. O back-end usará `GATEWAY_BASE_URL` para o sandbox, `DB_URL` e `DB_USER` para o banco, `CORS_ALLOWED_ORIGIN` para a origem do front-end e `SIMULATION_ENABLED` para o painel de simulação. Mantenha o `.env` local e use dados fictícios.
+- **Front-end** com Angular 22 e TypeScript 6.
+- **Back-end** com Java 25, Spring Boot 4.2.0, Spring Security, Spring Data JPA, Maven Wrapper e springdoc-openapi.
+- **Banco e execução** com PostgreSQL 17, Flyway, Docker Compose e Nginx.
+- **Testes e CI** com JUnit, WireMock, Testcontainers, Vitest e GitHub Actions.
 
 ## Rodar com Docker Compose
 
-Com Docker e Compose disponíveis, copie o `.env.example` como indicado acima. Preencha `GATEWAY_TOKEN` com o token de staging e escolha uma senha para `DB_PASSWORD`. O Compose define o endereço interno do banco automaticamente.
+Com Docker em execução e Docker Compose disponível, copie o arquivo de exemplo na raiz do repositório. No PowerShell, use `Copy-Item .env.example .env`. No Linux ou macOS, use `cp .env.example .env`.
+
+Preencha `GATEWAY_TOKEN` com o token de staging e escolha uma senha para `DB_PASSWORD`. Obtenha o token em **Minha conta** no portal do gateway. Mantenha o `.env` local. [Portal do gateway Juntos Se Faz](https://www.juntosefaz.com.br/gateway)
 
 ```powershell
 docker compose up --build --wait
@@ -33,9 +29,38 @@ docker compose up --build --wait
 
 Abra [a loja em localhost:8080](http://localhost:8080) e confira [a saúde da API](http://localhost:8080/actuator/health). O Nginx serve o Angular e encaminha as chamadas de API na mesma origem. A porta publicada fica restrita à máquina local. Use `docker compose logs -f` para acompanhar os serviços e `docker compose down` para encerrá-los. O volume nomeado preserva o banco entre execuções.
 
-O GitHub Actions roda a cada push e pull request. Ele executa as verificações do Maven e do Angular, verifica o histórico com Gitleaks e confere a página inicial, a saúde da API e o catálogo na pilha do Compose. Essa verificação usa valores fictícios e dispensa acesso ao sandbox.
+### Experimentar o fluxo
 
-## Rodar e testar o back-end
+1. Abra a loja, escolha um produto e preencha o checkout com nome e e-mail fictícios.
+2. Gere o Pix de teste. O pedido aparece como pendente quando o sandbox retorna `pending`.
+3. Use **Aprovar** no painel de simulação para conferir a atualização para pago. O `.env.example` habilita o painel. Para experimentar outro desfecho, faça uma nova compra.
+4. Abra **Minha conta**, cadastre-se, entre e crie outro pedido para conferir o histórico da conta.
+
+## Variáveis de ambiente
+
+| Variável | Uso |
+| --- | --- |
+| `GATEWAY_TOKEN` | Token de staging obrigatório. Fica no back-end. |
+| `GATEWAY_BASE_URL` | URL HTTPS do gateway. O padrão é `https://www.juntosefaz.com.br/gateway/api/v1`. |
+| `DB_PASSWORD` | Senha do usuário do PostgreSQL. Obrigatória no Compose. |
+| `DB_USER` | Usuário do banco. O padrão é `loja`. |
+| `DB_URL` | URL JDBC na execução direta. O Compose define `jdbc:postgresql://db:5432/loja` automaticamente. |
+| `SIMULATION_ENABLED` | Ativa o painel com `true` e a URL oficial do sandbox. A aplicação usa `false` por padrão. |
+| `CORS_ALLOWED_ORIGIN` | Origem exata opcional na execução direta em origens separadas. O Compose e o proxy Angular já disponibilizam a API na mesma origem. |
+
+## Integração com o gateway
+
+O gateway escolhido é a **Juntos Se Faz**, em staging. O Spring Boot calcula o preço pelo catálogo e reserva o pedido no PostgreSQL com uma chave de idempotência. O adaptador `JuntosSeFazGateway` converte centavos para decimal, envia o token Bearer e chama `POST /payments`. A API registra o ID, o código Pix simulado e o status recebido.
+
+O sandbox devolve respostas simuladas sem persistência. O Angular consulta a API local para acompanhar o pedido, e o PostgreSQL é a fonte do status. Quando habilitado, o painel solicita uma ação ao sandbox e a API grava o desfecho após a confirmação esperada. A entrega de webhooks do sandbox segue sem confirmação. [Achados e respostas observadas](docs/gateway-findings.md)
+
+## Estrutura do repositório
+
+- `backend/` contém a API, as migrações Flyway e os testes do gateway.
+- `frontend/` contém a loja Angular e a configuração do Nginx.
+- `docs/` reúne a arquitetura, as decisões e os relatórios de tarefas.
+
+## Rodar o back-end sem Docker
 
 Com o JDK 25 no PATH, crie um banco PostgreSQL 17 vazio e um usuário com permissão para criar tabelas nele. Execute na raiz do repositório.
 
@@ -85,7 +110,7 @@ No diretório `backend/`, rode `.\mvnw.cmd test` para os testes HTTP e de config
 
 Para rodar a suíte completa com PostgreSQL local, configure `TEST_DB_URL`, `TEST_DB_USER` e `TEST_DB_PASSWORD` com as credenciais de um banco descartável. A suíte cria um esquema isolado por execução, que permanece nesse banco após os testes. Use `./mvnw` no Linux ou macOS.
 
-## Rodar e testar o front-end
+## Rodar o front-end sem Docker
 
 Com Node.js 24.15 ou mais recente na linha 24 e o back-end em execução na porta 8080, rode os comandos abaixo a partir da raiz.
 
@@ -101,6 +126,8 @@ Para testar os quatro desfechos pelo painel, inicie o back-end com `SIMULATION_E
 
 No diretório `frontend/`, use `npm test -- --watch=false` para os testes do checkout, `npm run lint` para o ESLint, `npm run format:check` para a formatação e `npm run build` para o build de produção.
 
+O GitHub Actions roda a cada push e pull request. Ele verifica Maven, Angular e o histórico com Gitleaks. Também sobe o Compose e confere a loja, a saúde da API, o catálogo e o Swagger UI pelo Nginx. O CI usa valores fictícios e dispensa acesso ao sandbox. [Execuções do CI](https://github.com/Aylan-Moura/Teste-Tecnico_Juntossefaz/actions)
+
 ## Formatação e verificação
 
 O `.editorconfig` padroniza UTF-8, LF, indentação e nova linha final. Antes de commitar, execute `git diff --cached --check` para verificar espaços inválidos nas alterações preparadas. O Checkstyle Java roda no `verify` do Maven.
@@ -115,4 +142,8 @@ Em `backend/`, configure `NVD_API_KEY` no ambiente e rode `.\mvnw.cmd -Psecurity
 
 ## Uso de IA
 
-O Codex auxiliou na revisão do plano, na validação do sandbox, na preparação do repositório e na implementação do back-end. Consulte o [registro de uso de IA](docs/ai-usage.md) para ver as contribuições, verificações e o estado da revisão pelo candidato.
+Foi usado **OpenAI Codex** para revisar o plano, preparar o repositório, validar a integração em staging, implementar e testar o fluxo de compra e preparar a documentação de entrega. O objetivo foi acelerar tarefas de implementação e registrar como reproduzir as verificações.
+
+As contribuições incluem o adaptador do gateway, as migrações e a persistência, o checkout idempotente, o formulário Angular, a tela de status, a simulação, a conta e o histórico, a configuração de segurança, Docker Compose, CI e OpenAPI.
+
+A validação registrada inclui criação e aprovação de um Pix no sandbox, testes de contrato com WireMock, testes com PostgreSQL, testes do Angular e verificação da pilha no CI. O registro por tarefa identifica as verificações feitas com o Codex e o estado da revisão pelo candidato, que ainda está pendente no registro. [Registro de uso de IA](docs/ai-usage.md)

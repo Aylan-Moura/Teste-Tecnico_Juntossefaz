@@ -19,3 +19,4 @@ O desafio exige: ferramentas usadas, etapas, trechos gerados, finalidade e como 
 | T11 | Codex | Implementou cabeçalhos, CORS, rate limit e perfil de auditoria | Revisão do candidato pendente | Executou testes, scanners e verificação de conta pelo proxy Angular |
 | T12 | Codex | Criou as imagens, a configuração do Nginx e do Compose, o workflow e o smoke test | Revisão do candidato pendente | Validou o modelo do Compose e o workflow com actionlint e configurou o smoke test no GitHub Actions |
 | T13 | Codex | Gerou o contrato OpenAPI, integrou o Swagger UI e documentou autenticação e erros | Revisão do candidato pendente | Criou o teste HTTP de documentação e acrescentou verificações pelo Nginx ao CI |
+| T14 | Codex | Revisou o README para a equipe avaliadora e consolidou as instruções de uso e o registro de IA | Revisão do candidato pendente | Conferiu o conteúdo contra as seções 8 e 10 do desafio e comparou a configuração com o código e o `.env.example` |
