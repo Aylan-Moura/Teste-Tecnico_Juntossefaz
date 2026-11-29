@@ -17,3 +17,4 @@ O desafio exige: ferramentas usadas, etapas, trechos gerados, finalidade e como 
 | T09 | Codex | Revisou a documentação do sandbox e registrou a decisão sobre webhooks | Revisão do candidato pendente | Conferiu as operações do recurso e a ausência de um contrato público de entrega e assinatura |
 | T10 | Codex | Implementou cadastro, sessão e histórico de pedidos com autorização | Revisão do candidato pendente | Executou Maven com PostgreSQL, testes e verificações Angular, e o fluxo de conta no Edge com gateway fake |
 | T11 | Codex | Implementou cabeçalhos, CORS, rate limit e perfil de auditoria | Revisão do candidato pendente | Executou testes, scanners e verificação de conta pelo proxy Angular |
+| T12 | Codex | Criou as imagens, a configuração do Nginx e do Compose, o workflow e o smoke test | Revisão do candidato pendente | Validou o modelo do Compose e o workflow com actionlint e configurou o smoke test no GitHub Actions |
