@@ -2,15 +2,19 @@ package br.com.lojapix;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.lojapix.gateway.GatewayException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
@@ -58,6 +62,17 @@ class LojaPixApplicationTests {
         assertThat(response.body()).contains(requestId(response)).doesNotContain("internal-test-detail");
     }
 
+    @ParameterizedTest
+    @CsvSource({"AUTHENTICATION, 502", "REJECTED, 502", "RATE_LIMITED, 503", "UNAVAILABLE, 503", "TIMEOUT, 504"})
+    void translatesGatewayFailuresToProblemDetail(String reason, int status) throws Exception {
+        var response = get("/test-gateway-failure/" + reason);
+
+        assertThat(response.statusCode()).isEqualTo(status);
+        assertThat(response.headers().firstValue("Content-Type").orElseThrow())
+            .startsWith("application/problem+json");
+        assertThat(response.body()).contains("Falha ao processar o pagamento no gateway.", requestId(response));
+    }
+
     private HttpResponse<String> get(String path) throws Exception {
         try (var client = HttpClient.newHttpClient()) {
             var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build();
@@ -71,6 +86,11 @@ class LojaPixApplicationTests {
 
     @RestController
     static class TestController {
+        @GetMapping("/test-gateway-failure/{reason}")
+        void gatewayFail(@PathVariable GatewayException.Reason reason) {
+            throw new GatewayException(reason);
+        }
+
         @GetMapping("/test-failure")
         void fail() {
             throw new IllegalStateException("internal-test-detail");

@@ -10,3 +10,4 @@ O desafio exige: ferramentas usadas, etapas, trechos gerados, finalidade e como 
 | T02 | Codex | Gerou a base no Spring Initializr e implementou testes, validação, logs, erros e health | Revisão do candidato pendente | Verificou falhas iniciais, Maven verify e health local |
 | T03 | Codex | Escreveu migrações, entidades JPA, repositórios e testes de integração | Revisão do candidato pendente | Confirmou a falha inicial e executou Maven verify com PostgreSQL local 17.12 |
 | T04 | Codex | Implementou validação dos centavos, transições e mapeamento de status | Revisão do candidato pendente | Executou testes de domínio e validou a persistência no PostgreSQL 17.12 |
+| T05 | Codex | Implementou a interface, os adaptadores, a tradução de erros e os testes WireMock | Revisão do candidato pendente | Testou com fixtures da T01, respostas simuladas e PostgreSQL local |

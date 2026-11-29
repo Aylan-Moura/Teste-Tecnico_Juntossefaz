@@ -4,8 +4,8 @@ Validação autenticada em 29/11/2026 no staging, com dados fictícios e sem mov
 
 | Operação | Resultado observado | Fixture |
 |---|---|---|
-| Criar Pix com valor 39,90 BRL, método pix e referência fictícia | HTTP 201, status pending, amount 39.9, ID no formato payments_ seguido de 16 dígitos hexadecimais neste teste, timestamp UTC e pix_code simulado | [create-pix-201.json](../src/test/resources/gateway/create-pix-201.json) |
-| Aprovar o Pix pelo ID retornado na criação | HTTP 200, status approved, mesmo ID e timestamp UTC da ação | [approve-payment-200.json](../src/test/resources/gateway/approve-payment-200.json) |
+| Criar Pix com valor 39,90 BRL, método pix e referência fictícia | HTTP 201, status pending, amount 39.9, ID no formato payments_ seguido de 16 dígitos hexadecimais neste teste, timestamp UTC e pix_code simulado | [create-pix-201.json](../backend/src/test/resources/gateway/create-pix-201.json) |
+| Aprovar o Pix pelo ID retornado na criação | HTTP 200, status approved, mesmo ID e timestamp UTC da ação | [approve-payment-200.json](../backend/src/test/resources/gateway/approve-payment-200.json) |
 
 Os arquivos registram os campos selecionados das respostas observadas. A resposta de aprovação registrada contém ID e status. O adaptador pode usar esses campos para aplicar a transição PENDING → PAID. O valor de 39.9 na criação equivale a 3990 centavos.
 
@@ -14,5 +14,5 @@ A documentação do sandbox descreve operações sem persistência e limite de 1
 ## Pontos em aberto
 
 - A entrega de webhooks permanece sem confirmação. O recurso documentado responde a operações simuladas sem persistência.
-- Recusa, cancelamento, expiração, erros HTTP e timeouts permanecem sem observação ao vivo. Na T05, cenários simulados em WireMock devem ser identificados como tais.
+- Recusa, cancelamento, expiração, erros HTTP e timeouts permanecem sem observação ao vivo. A T05 cobriu esses casos com respostas simuladas do WireMock.
 - Para o MVP, usar apenas Pix. A aplicação deve informar que o código retornado é de teste.

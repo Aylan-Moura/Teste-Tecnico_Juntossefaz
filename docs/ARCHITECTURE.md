@@ -37,7 +37,7 @@ src/main/java/br/com/seuprojeto/
   webhook/       # (condicional) WebhookController, WebhookService, WebhookEvent
   auth/          # opcional: AuthController, User, UserDetailsService
   gateway/
-    PaymentGateway.java       # interface: createPayment, simulateAction, parseWebhook
+    PaymentGateway.java       # interface: createPayment e simulateAction
     JuntosSeFazGateway.java   # adaptador real (RestClient)
     FakePaymentGateway.java   # para testes
   shared/        # exceções, @RestControllerAdvice (ProblemDetail), Money, MDC com request-id

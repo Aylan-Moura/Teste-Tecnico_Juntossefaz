@@ -11,7 +11,7 @@ Java 25, Spring Boot 4.2.0 e Maven Wrapper no back-end. PostgreSQL 17 e Flyway c
 - `backend/` para a API.
 - `frontend/` para a aplicação Angular.
 - `docs/` para arquitetura, plano e relatórios.
-- `src/test/resources/gateway/` para as fixtures capturadas na T01.
+- `backend/src/test/resources/gateway/` para as fixtures capturadas na T01.
 
 ## Ambiente local
 
