@@ -5,3 +5,4 @@ O desafio exige: ferramentas usadas, etapas, trechos gerados, finalidade e como 
 | Tarefa | Ferramenta | O que a IA fez | O que eu revisei/alterei | Como validei |
 |---|---|---|---|---|
 | Planejamento | (ex.: Claude) | Arquitetura, requisitos, plano de tarefas | Escolhi stack e escopo | Revisão do documento |
+| T01 | Codex | Consultou documentação, executou testes no sandbox e registrou fixtures | Revisão do candidato pendente | Respostas HTTP 201 e 200 observadas e campos das fixtures conferidos |

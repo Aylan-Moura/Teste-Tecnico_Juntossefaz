@@ -6,20 +6,20 @@ Stack: Java (LTS) + Spring Boot, Angular, PostgreSQL, Flyway, Docker Compose, Gi
 Prazo do desafio: 3 dias úteis. Repositório novo e independente (NÃO é fork).
 
 ## Estado atual
-- Tarefas concluídas: nenhuma
-- Em andamento: T00
+- T01: criação e aprovação de Pix validadas; fixtures registradas.
+- T00: preparação parcial do repositório.
 
 ## Decisões importantes
-- (liste aqui, com link para ADR em docs/decisions/ se houver)
+- Persistir status localmente e aplicar a transição PENDING → PAID após aprovação no sandbox.
 
 ## Pegadinhas já descobertas
 - Ver docs/gateway-findings.md (resumo aqui quando houver)
 
 ## Como rodar e testar
-- (comandos: mvn verify, ng test, docker compose up)
+- A aplicação ainda não foi inicializada. O relatório da T01 registra os testes do sandbox.
 
 ## Próxima tarefa
-- T00: preparação do repositório
+- Concluir a preparação da T00 e iniciar a fundação do back-end na T02.
 
 ## Riscos abertos
 - Webhooks do gateway: não confirmado se existe entrega real (validar na T01)

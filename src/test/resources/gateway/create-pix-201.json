@@ -1,0 +1,13 @@
+{
+  "id": "payments_42e90553321b777c",
+  "type": "payments",
+  "status": "pending",
+  "environment": "staging",
+  "simulated": true,
+  "created_at": "2026-11-29T13:19:18.603Z",
+  "pix_code": "SIMULATED_PIX_NOT_PAYABLE_payments_42e90553321b777c",
+  "amount": 39.9,
+  "currency": "BRL",
+  "reference": "t01-checkout-ficticio",
+  "method": "pix"
+}
