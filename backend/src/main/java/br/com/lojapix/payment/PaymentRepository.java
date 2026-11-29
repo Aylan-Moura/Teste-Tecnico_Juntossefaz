@@ -12,6 +12,8 @@ public interface PaymentRepository extends JpaRepository<Payment, UUID> {
 
     Optional<Payment> findByOrderIdAndIdempotencyKey(UUID orderId, String idempotencyKey);
 
+    Optional<Payment> findFirstByOrderIdAndOrderOwnerIdOrderByCreatedAtDescIdDesc(UUID orderId, UUID ownerId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Payment p where p.order.id = :orderId and p.idempotencyKey = :key")
     Optional<Payment> lockForSimulation(UUID orderId, String key);

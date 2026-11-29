@@ -51,9 +51,9 @@ Fluxo: controller (@Valid) → serviço (regra de negócio) → repositório e g
 ## 4. Modelo de dados (inicial)
 | Tabela | Campos |
 |---|---|
-| users (opcional) | id, email único, password_hash, created_at |
+| accounts | id, email único, password_hash |
 | products | id, name, description, price_cents, active |
-| orders | id (UUID), user_id (nulo se anônimo), product_id, amount_cents, currency, status, created_at, updated_at |
+| orders | id (UUID), owner_id (nulo se anônimo), product_id, amount_cents, currency, status, created_at, updated_at |
 | payments | id, order_id, gateway, gateway_payment_id (único), idempotency_key (único), method, status, amount_cents, pix_code, raw_response (JSON sem dados sensíveis), expires_at (nosso), created_at, updated_at |
 | webhook_events (condicional) | id, gateway_event_id (único), payload, signature_valid, processed_at, created_at |
 
@@ -79,12 +79,14 @@ A máquina preserva o estado atual em transições inválidas e registra a tenta
 |---|---|---|
 | GET | /api/products | Lista produtos |
 | POST | /api/orders | Cria pedido e inicia pagamento (header Idempotency-Key) |
-| GET | /api/orders/:id | Consulta pedido e status no banco local com a mesma Idempotency-Key |
-| GET | /api/orders | Histórico do usuário logado |
+| GET | /api/orders/:id | Consulta status no banco local pela sessão do dono ou, no fluxo anônimo, pela Idempotency-Key |
+| GET | /api/orders?page=0 | Histórico paginado da conta autenticada |
 | POST | /api/orders/:id/simulate | Só staging: aplica approve, decline, cancel ou expire no gateway e atualiza o status pela máquina de estados |
 | POST | /api/webhooks/:gateway | Condicional: só se o gateway enviar eventos |
-| POST | /api/auth/register, /login, /logout | Opcional |
+| GET, POST | /api/auth/session, /register, /login, /logout | Consulta da sessão, cadastro, login e logout |
 | GET | /actuator/health | Saúde (expor só health) |
+
+O back-end grava o dono a partir da sessão no momento da criação. Pedidos antigos e novos pedidos anônimos mantêm `owner_id` nulo. O histórico usa o identificador da conta da sessão e devolve apenas os dados de resumo. O login renova a identificação da sessão e o token CSRF.
 
 ## 7. Fluxo de pagamento
 ```mermaid

@@ -12,6 +12,7 @@ import br.com.lojapix.gateway.FakePaymentGateway;
 import br.com.lojapix.gateway.GatewayException;
 import br.com.lojapix.gateway.PaymentGateway;
 import br.com.lojapix.payment.PaymentStatus;
+import java.net.CookieManager;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -260,6 +261,80 @@ class CheckoutIT {
                 releaseGateway.countDown();
             }
         }
+    }
+
+    @Test
+    void protectsAccountHistoryAndOrderOwnershipAcrossSessions() throws Exception {
+        when(gateway.createPayment(anyLong(), any())).thenAnswer(call ->
+            new FakePaymentGateway().createPayment(call.getArgument(0), call.getArgument(1)));
+        var ownerCookies = new CookieManager();
+        var otherCookies = new CookieManager();
+        String key = key();
+        try (var owner = HttpClient.newBuilder().cookieHandler(ownerCookies).build();
+             var other = HttpClient.newBuilder().cookieHandler(otherCookies).build();
+             var guest = HttpClient.newHttpClient()) {
+            assertThat(send(guest, request("/api/orders", null).GET().build()).statusCode()).isEqualTo(401);
+            assertThat(accountPost(owner, "register", credentials("owner"), null).statusCode()).isEqualTo(403);
+            assertThat(send(owner, request("/api/auth/session", null).GET().build()).statusCode()).isEqualTo(200);
+            assertThat(accountPost(owner, "register", credentials("owner"), csrf(ownerCookies)).statusCode())
+                .isEqualTo(201);
+            assertThat(accountPost(owner, "register", credentials("owner"), csrf(ownerCookies)).statusCode())
+                .isEqualTo(409);
+            assertThat(accountPost(owner, "login", credentials("missing"), csrf(ownerCookies)).statusCode())
+                .isEqualTo(401);
+            assertThat(accountPost(owner, "login", credentials("owner"), csrf(ownerCookies)).statusCode())
+                .isEqualTo(200);
+            assertThat(send(owner, post(key, CHECKOUT)).statusCode()).isEqualTo(403);
+            var created = send(owner, request("/api/orders", key).header("Content-Type", "application/json")
+                .header("X-XSRF-TOKEN", csrf(ownerCookies)).POST(HttpRequest.BodyPublishers.ofString(CHECKOUT)).build());
+            assertThat(created.statusCode()).isEqualTo(201);
+            String id = JSON.readTree(created.body()).get("id").asText();
+            String path = "/api/orders/" + id;
+            assertThat(send(owner, request(path, null).GET().build()).statusCode()).isEqualTo(200);
+            assertThat(send(guest, request(path, key).GET().build()).statusCode()).isEqualTo(404);
+            assertThat(send(guest, post(key, CHECKOUT)).statusCode()).isEqualTo(409);
+            assertThat(send(guest, simulate(path, key, "approve")).statusCode()).isEqualTo(404);
+            var history = send(owner, request("/api/orders", null).GET().build());
+            assertThat(history.statusCode()).isEqualTo(200);
+            assertThat(JSON.readTree(history.body()).get("orders").size()).isEqualTo(1);
+            assertThat(history.body()).contains(id).doesNotContain(key, "pixCode", "owner@example.test");
+
+            send(other, request("/api/auth/session", null).GET().build());
+            assertThat(accountPost(other, "register", credentials("other"), csrf(otherCookies)).statusCode())
+                .isEqualTo(201);
+            assertThat(accountPost(other, "login", credentials("other"), csrf(otherCookies)).statusCode())
+                .isEqualTo(200);
+            assertThat(send(other, request(path, key).GET().build()).statusCode()).isEqualTo(404);
+            assertThat(send(other, request(path + "/simulate", key).header("Content-Type", "application/json")
+                .header("X-XSRF-TOKEN", csrf(otherCookies))
+                .POST(HttpRequest.BodyPublishers.ofString("{\"action\":\"approve\"}")).build()).statusCode())
+                .isEqualTo(404);
+            assertThat(send(other, request("/api/orders", null).GET().build()).body()).doesNotContain(id);
+            assertThat(accountPost(owner, "logout", "", csrf(ownerCookies)).statusCode()).isEqualTo(204);
+            assertThat(send(owner, request("/api/orders", null).GET().build()).statusCode()).isEqualTo(401);
+            assertThat(send(owner, request("/api/orders", key()).header("Content-Type", "application/json")
+                .header("X-Account-Checkout", "true")
+                .POST(HttpRequest.BodyPublishers.ofString(CHECKOUT)).build()).statusCode()).isEqualTo(401);
+            verify(gateway, times(1)).createPayment(anyLong(), any());
+        }
+    }
+
+    private HttpResponse<String> accountPost(HttpClient client, String action, String body, String csrf)
+        throws Exception {
+        var builder = request("/api/auth/" + action, null).header("Content-Type", "application/json");
+        if (csrf != null) {
+            builder.header("X-XSRF-TOKEN", csrf);
+        }
+        return send(client, builder.POST(HttpRequest.BodyPublishers.ofString(body)).build());
+    }
+
+    private static String credentials(String alias) {
+        return "{\"email\":\"" + alias + "@example.test\",\"password\":\"senha-de-teste-123\"}";
+    }
+
+    private static String csrf(CookieManager cookies) {
+        return cookies.getCookieStore().getCookies().stream().filter(cookie -> cookie.getName().equals("XSRF-TOKEN"))
+            .findFirst().orElseThrow().getValue();
     }
 
     private HttpRequest simulate(String path, String key, String action) {

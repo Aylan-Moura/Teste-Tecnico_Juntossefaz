@@ -4,6 +4,7 @@
       ><span aria-hidden="true">◆</span> Loja Pix</a
     >
     <span class="sandbox">Ambiente de teste</span>
+    <a class="account-link" href="#account-title">Minha conta</a>
   </div>
 </header>
 
@@ -61,7 +62,7 @@
         </div>
         <p>Use dados fictícios. O pagamento é simulado.</p>
         <form [formGroup]="form" (ngSubmit)="submit()">
-          <fieldset [disabled]="sending()">
+          <fieldset [disabled]="sending() || accountBusy()">
             <legend class="visually-hidden">Dados do pagador</legend>
             <label for="payer-name">Nome do pagador</label>
             <input
@@ -118,4 +119,9 @@
       }
     </section>
   </div>
+  <app-account
+    [locked]="sending()"
+    [(busy)]="accountBusy"
+    (sessionChanged)="updateAccount($event)"
+  />
 </main>

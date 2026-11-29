@@ -2,6 +2,7 @@ package br.com.lojapix;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.lojapix.config.SecurityConfiguration;
 import br.com.lojapix.gateway.GatewayException;
 import br.com.lojapix.shared.ApiExceptionHandler;
 import br.com.lojapix.shared.RequestIdFilter;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Configuration;
@@ -90,9 +92,9 @@ class LojaPixApplicationTests {
     }
 
     @Configuration(proxyBeanMethods = false)
-    @EnableAutoConfiguration
+    @EnableAutoConfiguration(exclude = UserDetailsServiceAutoConfiguration.class)
     @Profile("web-infrastructure-test")
-    @Import({TestController.class, ApiExceptionHandler.class, RequestIdFilter.class})
+    @Import({SecurityConfiguration.class, TestController.class, ApiExceptionHandler.class, RequestIdFilter.class})
     static class WebTestConfiguration {
     }
 

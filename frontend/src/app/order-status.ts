@@ -3,7 +3,7 @@ import { Component, DestroyRef, computed, inject, input, signal } from '@angular
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Subscription, catchError, exhaustMap, finalize, takeWhile, timer } from 'rxjs';
 
-const statusLabels = {
+export const statusLabels = {
   PENDING: 'Aguardando pagamento',
   PAID: 'Pagamento aprovado',
   FAILED: 'Pagamento recusado ou com erro',

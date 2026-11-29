@@ -23,17 +23,19 @@
   color: #a8e2b1;
   margin-right: 0.3rem;
 }
+.account-link {
+  color: inherit;
+  white-space: nowrap;
+}
 .sandbox {
+  margin-inline-start: auto;
   font-size: 0.85rem;
   color: #d4e5d8;
 }
 main {
   padding-block: clamp(2rem, 5vw, 4rem);
 }
-h1,
-h2,
-h3,
-p {
+h1 {
   margin: 0;
 }
 h1 {
@@ -41,16 +43,6 @@ h1 {
   font-size: clamp(2.1rem, 5vw, 3.65rem);
   line-height: 1.12;
   letter-spacing: -0.035em;
-}
-h2 {
-  font-size: 1.3rem;
-  margin-bottom: 1rem;
-}
-h3 {
-  font-size: 1.05rem;
-}
-p {
-  color: var(--muted);
 }
 .intro {
   margin: 0.65rem 0 2.1rem;
@@ -61,21 +53,6 @@ p {
   gap: 1.5rem;
   align-items: start;
 }
-.catalog {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: 0.75rem;
-}
-.product,
-.panel {
-  background: #fff;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  padding: 1.2rem;
-}
-.product,
 .product-action,
 .summary {
   display: flex;
@@ -88,16 +65,9 @@ p {
   border-color: var(--primary);
   background: #edf7ee;
 }
-.product p {
-  font-size: 0.9rem;
-}
 .product-action strong,
 .summary strong:last-child {
   white-space: nowrap;
-}
-.panel > p + button,
-.panel > p + label {
-  margin-top: 1rem;
 }
 .summary {
   padding: 0.75rem;
@@ -105,56 +75,12 @@ p {
   background: #edf7ee;
   margin-bottom: 0.65rem;
 }
-fieldset {
-  padding: 0;
-  margin: 1rem 0 0;
-  border: 0;
-  min-width: 0;
-}
-label {
-  display: block;
-  margin: 0.85rem 0 0.25rem;
-  font-weight: 650;
-}
-input,
-textarea {
-  width: 100%;
-  border-radius: 0.5rem;
-  padding: 0.55rem 0.65rem;
-  border: 1px solid #84978a;
-  color: inherit;
-  background: #fff;
-}
 textarea {
   resize: vertical;
-}
-button {
-  min-height: 2.75rem;
-  border: 1px solid var(--primary);
-  border-radius: 0.5rem;
-  color: #fff;
-  background: var(--primary);
-  padding: 0.45rem 0.9rem;
-  cursor: pointer;
-  font-weight: 650;
-}
-button:hover:not(:disabled) {
-  box-shadow: inset 0 0 0 2px currentColor;
-}
-button:disabled {
-  opacity: 0.55;
-  cursor: wait;
-}
-button.secondary {
-  color: var(--primary);
-  background: #fff;
 }
 .submit {
   margin-top: 1rem;
   width: 100%;
-}
-.error {
-  color: #962c24;
 }
 .error + button,
 form > p {
@@ -166,14 +92,6 @@ form > p {
 }
 [aria-invalid='true'] {
   border-color: #962c24;
-}
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 @media (max-width: 47rem) {
   .layout {

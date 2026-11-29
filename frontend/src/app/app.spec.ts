@@ -21,6 +21,7 @@ describe('Checkout Pix', () => {
   function open() {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
+    http.expectOne('/api/auth/session').flush({ email: null });
     return fixture;
   }
 

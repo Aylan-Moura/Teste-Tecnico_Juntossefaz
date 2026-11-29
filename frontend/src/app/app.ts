@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
+import { Account } from './account';
 import { OrderReceipt, OrderStatus } from './order-status';
 
 interface Product {
@@ -21,13 +22,15 @@ interface CheckoutRequest {
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 @Component({
-  imports: [ReactiveFormsModule, OrderStatus],
+  imports: [ReactiveFormsModule, OrderStatus, Account],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
 export class App {
   private readonly http = inject(HttpClient);
+  private readonly account = viewChild.required(Account);
+  private readonly accountEmail = signal<string | null>(null);
   private readonly attempts = new Map<string, string>();
   private readonly panelHeading =
     viewChild.required<ElementRef<HTMLHeadingElement>>('panelHeading');
@@ -39,6 +42,7 @@ export class App {
   protected readonly catalogError = signal(false);
   protected readonly selected = signal<Product | null>(null);
   protected readonly sending = signal(false);
+  protected readonly accountBusy = signal(false);
   protected readonly checkoutError = signal('');
   protected readonly receipt = signal<{ order: OrderReceipt; key: string } | null>(null);
   protected readonly panelTitle = computed(() =>
@@ -84,13 +88,22 @@ export class App {
     this.catalogHeading().nativeElement.focus();
   }
 
+  protected updateAccount(email: string | null): void {
+    if (this.accountEmail() === email) return;
+    this.accountEmail.set(email);
+    this.attempts.clear();
+    this.receipt.set(null);
+    this.checkoutError.set('');
+    this.form.reset();
+  }
+
   protected price(cents: number): string {
     return currency.format(cents / 100);
   }
 
   submit(): void {
     const product = this.selected();
-    if (!product || this.sending() || this.receipt()) return;
+    if (!product || this.sending() || this.accountBusy() || this.receipt()) return;
 
     this.checkoutError.set('');
     this.form.setValue({
@@ -112,10 +125,13 @@ export class App {
       this.attempts.set(fingerprint, key);
     }
 
+    const headers: Record<string, string> = { 'Idempotency-Key': key };
+    if (this.accountEmail()) headers['X-Account-Checkout'] = 'true';
+
     this.sending.set(true);
     this.http
       .post<OrderReceipt>('/api/orders', request, {
-        headers: { 'Idempotency-Key': key },
+        headers,
       })
       .pipe(finalize(() => this.sending.set(false)))
       .subscribe({
@@ -124,7 +140,10 @@ export class App {
           this.form.reset();
           this.panelHeading().nativeElement.focus();
         },
-        error: (error: HttpErrorResponse) => this.checkoutError.set(this.orderError(error.status)),
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 401) this.account().refreshSession();
+          this.checkoutError.set(this.orderError(error.status));
+        },
       });
   }
 
@@ -132,6 +151,8 @@ export class App {
     switch (status) {
       case 0:
         return 'Sem conexão com a loja. Verifique a rede e tente novamente com os mesmos dados.';
+      case 401:
+        return 'Sua sessão expirou. Entre novamente em Minha conta para registrar o pedido.';
       case 400:
         return 'Confira os dados do checkout e tente novamente.';
       case 404:

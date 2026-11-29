@@ -44,10 +44,22 @@ Na inicialização, o Flyway cria as tabelas e carrega três produtos de exemplo
 
 - `GET /api/products` lista os produtos ativos e seus preços em centavos.
 - `POST /api/orders` recebe `productId`, `payerName`, `payerEmail` e `method` igual a `pix`. Envie `Idempotency-Key` com um UUID v4 aleatório e use dados fictícios. O preço vem do catálogo.
-- `GET /api/orders/{id}` retorna os dados do pedido a partir do PostgreSQL. Envie a mesma chave usada na criação e mantenha-a privada.
+- `GET /api/orders/{id}` retorna os dados do pedido a partir do PostgreSQL. Em compras anônimas, envie a mesma chave usada na criação e mantenha-a privada.
 - `POST /api/orders/{id}/simulate` recebe `action` com um dos valores `approve`, `decline`, `cancel` ou `expire`. Envie a chave original. A API devolve o pedido atualizado em caso de sucesso, `404` se a simulação estiver desabilitada e `409` se o pagamento estiver em um estado incompatível.
 
 A criação retorna `201` e a repetição concluída retorna `200` com a representação atual do mesmo pedido. A chave usada com outros dados ou com um processamento ainda em andamento retorna `409`. Uma falha registrada do gateway é devolvida novamente para a mesma chave. O código Pix retornado é simulado.
+
+## Conta e histórico
+
+Em **Minha conta**, cadastre um e-mail fictício e uma senha de teste com pelo menos 12 caracteres e até 72 bytes. Entre e crie um pedido para vê-lo no histórico. Os pedidos são vinculados à sessão no momento da criação. Compras anônimas continuam disponíveis pela chave original do checkout.
+
+- `GET /api/auth/session` informa o e-mail da sessão ou `null` e disponibiliza o cookie `XSRF-TOKEN`.
+- `POST /api/auth/register` e `POST /api/auth/login` recebem `email` e `password`. O cadastro responde `201`. O login responde `200` e inicia a sessão.
+- `POST /api/auth/logout` invalida a sessão e responde `204`.
+- `GET /api/orders?page=0` exige sessão e retorna até 20 transações da conta, da mais recente para a mais antiga. Use `hasNext` para consultar a próxima página.
+- `GET /api/orders/{id}` consulta pedidos autenticados pela sessão do dono. Para simular um desfecho, mantenha também a chave original. Envie `X-Account-Checkout: true` para exigir uma sessão ativa ao criar um pedido.
+
+O navegador usa o cookie de sessão `HttpOnly` e envia o valor de `XSRF-TOKEN` no cabeçalho `X-XSRF-TOKEN` nas requisições de escrita autenticadas e nos endpoints de conta. Sirva o front-end e a API na mesma origem para usar essa integração. O proxy Angular faz isso no ambiente local.
 
 ## Testes do back-end
 

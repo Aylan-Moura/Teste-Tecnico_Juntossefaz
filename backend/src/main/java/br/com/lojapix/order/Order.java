@@ -29,6 +29,9 @@ public class Order {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
+    @Column(updatable = false)
+    private UUID ownerId;
+
     @Column(nullable = false)
     private long amountCents;
 
@@ -51,7 +54,12 @@ public class Order {
     }
 
     public Order(Product product) {
+        this(product, null);
+    }
+
+    Order(Product product, UUID ownerId) {
         this.product = product;
+        this.ownerId = ownerId;
         long catalogPriceCents = product.getPriceCents();
         if (catalogPriceCents <= 0) {
             throw new IllegalArgumentException("O preço deve ser positivo e expresso em centavos.");
@@ -63,6 +71,10 @@ public class Order {
 
     public UUID getId() {
         return id;
+    }
+
+    UUID getOwnerId() {
+        return ownerId;
     }
 
     public Long getProductId() {

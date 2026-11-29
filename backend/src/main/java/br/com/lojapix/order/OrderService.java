@@ -12,9 +12,11 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -23,6 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class OrderService {
+    private static final int HISTORY_PAGE_SIZE = 20;
     private static final Pattern CHECKOUT_KEY = Pattern.compile(
         "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", Pattern.CASE_INSENSITIVE);
 
@@ -45,7 +48,7 @@ public class OrderService {
         this.transaction = new TransactionTemplate(transactionManager);
     }
 
-    public Creation create(String key, CreateOrderRequest request) {
+    public Creation create(String key, CreateOrderRequest request, UUID ownerId) {
         if (!isCheckoutKey(key)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key deve ser um UUID v4.");
         }
@@ -53,7 +56,7 @@ public class OrderService {
         String storedKey = digest(normalized);
         String fingerprint = digest(String.join("\u0000", normalized, request.productId().toString(),
             request.payerEmail().strip(), request.payerName().strip()));
-        var attempt = reserve(storedKey, fingerprint, request.productId());
+        var attempt = reserve(storedKey, fingerprint, request.productId(), ownerId);
 
         if (attempt.replay() != null) {
             return new Creation(attempt.replay(), false);
@@ -79,16 +82,29 @@ public class OrderService {
         });
     }
 
-    public OrderResponse get(UUID orderId, String key) {
+    public OrderHistory history(UUID ownerId, int page) {
+        if (page < 0 || page > Integer.MAX_VALUE / HISTORY_PAGE_SIZE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Página inválida.");
+        }
+        var result = orders.history(ownerId, PageRequest.of(page, HISTORY_PAGE_SIZE));
+        return new OrderHistory(result.getContent(), result.hasNext());
+    }
+
+    public OrderResponse get(UUID orderId, String key, UUID ownerId) {
+        if (ownerId != null) {
+            return transaction.execute(status -> payments.findFirstByOrderIdAndOrderOwnerIdOrderByCreatedAtDescIdDesc(
+                orderId, ownerId).map(this::responseFor).orElseThrow(OrderService::orderNotFound));
+        }
         if (!isCheckoutKey(key)) {
             throw orderNotFound();
         }
         String storedKey = digest(key.toLowerCase(Locale.ROOT));
         return transaction.execute(status -> payments.findByOrderIdAndIdempotencyKey(orderId, storedKey)
+            .filter(payment -> payment.getOrder().getOwnerId() == null)
             .map(this::responseFor).orElseThrow(OrderService::orderNotFound));
     }
 
-    public OrderResponse simulate(UUID orderId, String key, PaymentGateway.Action action) {
+    public OrderResponse simulate(UUID orderId, String key, PaymentGateway.Action action, UUID ownerId) {
         if (!gatewayProperties.isSimulationAvailable() || !isCheckoutKey(key)) {
             throw orderNotFound();
         }
@@ -101,7 +117,9 @@ public class OrderService {
         };
         return transaction.execute(status -> {
             // Serializa ações concorrentes sobre o mesmo pagamento até a confirmação do sandbox.
-            var payment = payments.lockForSimulation(orderId, storedKey).orElseThrow(OrderService::orderNotFound);
+            var payment = payments.lockForSimulation(orderId, storedKey)
+                .filter(item -> Objects.equals(item.getOrder().getOwnerId(), ownerId))
+                .orElseThrow(OrderService::orderNotFound);
             String gatewayId = payment.getGatewayPaymentId();
             if (gatewayId == null || payment.getStatus() != PaymentStatus.PENDING
                 || payment.getOrder().getStatus() != PaymentStatus.PENDING) {
@@ -116,28 +134,29 @@ public class OrderService {
         });
     }
 
-    private Attempt reserve(String storedKey, String fingerprint, Long productId) {
+    private Attempt reserve(String storedKey, String fingerprint, Long productId, UUID ownerId) {
         try {
             return transaction.execute(status -> {
                 var existing = payments.findByIdempotencyKey(storedKey);
                 if (existing.isPresent()) {
-                    return replay(existing.get(), fingerprint);
+                    return replay(existing.get(), fingerprint, ownerId);
                 }
                 var product = products.findById(productId).filter(item -> item.isActive()).orElseThrow(() ->
                     new ResponseStatusException(HttpStatus.NOT_FOUND, "Produto indisponível."));
-                var order = orders.save(new Order(product));
+                var order = orders.save(new Order(product, ownerId));
                 var payment = payments.saveAndFlush(new Payment(order, storedKey, fingerprint));
                 return new Attempt(order.getId(), payment.getId(), payment.getAmountCents(), null);
             });
         } catch (DataIntegrityViolationException failure) {
             // A disputa pela chave reverte a reserva perdedora antes de consultar a reserva vencedora.
             return transaction.execute(status -> payments.findByIdempotencyKey(storedKey)
-                .map(payment -> replay(payment, fingerprint)).orElseThrow(() -> failure));
+                .map(payment -> replay(payment, fingerprint, ownerId)).orElseThrow(() -> failure));
         }
     }
 
-    private Attempt replay(Payment payment, String fingerprint) {
-        if (!fingerprint.equals(payment.getCheckoutFingerprint())) {
+    private Attempt replay(Payment payment, String fingerprint, UUID ownerId) {
+        if (!Objects.equals(payment.getOrder().getOwnerId(), ownerId)
+            || !fingerprint.equals(payment.getCheckoutFingerprint())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A chave já foi usada com outros dados.");
         }
         if (payment.getGatewayFailure() != null) {
