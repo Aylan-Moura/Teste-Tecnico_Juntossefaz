@@ -13,7 +13,9 @@ Data de implementação 29/11/2026.
 
 O smoke test confere o HTML do Angular, o status `UP` da API e os três produtos carregados pelo Flyway, sempre pelo Nginx. O teste foi definido antes da configuração dos serviços. A checagem inicial confirmou que a definição do Compose ainda faltava. O smoke usa credenciais fictícias e não cria pagamentos.
 
-A configuração foi validada com `docker compose config` e o workflow com `actionlint`. A tentativa de iniciar a pilha localmente parou na conexão com o daemon Docker, que não está disponível no ambiente Windows. O workflow inclui a subida completa em um runner Linux.
+A configuração passou em `docker compose config` e o workflow passou no `actionlint`. A máquina Windows estava sem daemon Docker. No GitHub Actions, os três jobs passaram, incluindo a subida da pilha e o smoke test pelo Nginx. [Execução do CI](https://github.com/Aylan-Moura/Teste-Tecnico_Juntossefaz/actions/runs/46303943798)
+
+No Windows, o checkout do Git aplicava CRLF no front-end, causando falha de formatação. O `.gitattributes` passou a exigir os finais de linha LF que o Prettier já usava.
 
 ## Próxima etapa
 

@@ -7,3 +7,4 @@
 * whitespace=blank-at-eol,blank-at-eof,space-before-tab
 backend/** text=auto eol=lf
 /backend/mvnw.cmd text eol=crlf
+frontend/** text=auto eol=lf
