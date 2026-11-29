@@ -1,10 +1,13 @@
 package br.com.lojapix.product;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@Tag(name = "Catálogo")
 public class ProductController {
     private final ProductRepository products;
 
@@ -13,6 +16,7 @@ public class ProductController {
     }
 
     @GetMapping("/api/products")
+    @Operation(summary = "Listar produtos ativos", description = "Os preços são retornados em centavos.")
     public List<ProductResponse> listActive() {
         return products.findAllByActiveTrueOrderByIdAsc().stream()
             .map(product -> new ProductResponse(

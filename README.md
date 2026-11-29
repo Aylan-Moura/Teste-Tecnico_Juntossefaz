@@ -73,6 +73,12 @@ Em **Minha conta**, cadastre um e-mail fictício e uma senha de teste com pelo m
 
 O navegador usa o cookie de sessão `HttpOnly` e envia o valor de `XSRF-TOKEN` no cabeçalho `X-XSRF-TOKEN` nas requisições de escrita autenticadas e nos endpoints de conta. Sirva o front-end e a API na mesma origem para usar essa integração. O proxy Angular faz isso no ambiente local.
 
+## Documentação interativa da API
+
+Com a API na porta 8080, diretamente ou pelo Compose, abra o [Swagger UI](http://localhost:8080/swagger-ui.html) ou consulte o contrato [OpenAPI em JSON](http://localhost:8080/v3/api-docs) e [em YAML](http://localhost:8080/v3/api-docs.yaml).
+
+Para testar a conta pelo Swagger UI, execute `GET /api/auth/session` antes de cadastrar ou entrar. Use credenciais fictícias. O navegador guarda a sessão e o Swagger UI envia o token CSRF do cookie nas requisições à API. Consulte a sessão novamente após sair, antes de cadastrar ou entrar de novo. No checkout, gere uma chave UUID v4 para cada nova compra e guarde a original para consultar o pedido anônimo ou simular um desfecho.
+
 ## Testes do back-end
 
 No diretório `backend/`, rode `.\mvnw.cmd test` para os testes HTTP e de configuração. Para a suíte completa, rode `.\mvnw.cmd verify` com Docker em execução. O Testcontainers inicia um PostgreSQL 17.12 para as migrações e os testes de persistência. Os testes usam valores fictícios e rodam sem acesso ao gateway.

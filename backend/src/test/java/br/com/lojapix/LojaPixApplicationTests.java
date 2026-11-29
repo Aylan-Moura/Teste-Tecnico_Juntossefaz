@@ -2,6 +2,7 @@ package br.com.lojapix;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.com.lojapix.config.OpenApiConfiguration;
 import br.com.lojapix.config.SecurityConfiguration;
 import br.com.lojapix.gateway.GatewayException;
 import br.com.lojapix.shared.ApiExceptionHandler;
@@ -46,6 +47,32 @@ class LojaPixApplicationTests {
         assertThat(response.body()).contains("\"status\":\"UP\"");
         assertThat(requestId(response)).matches("[0-9a-f-]{36}");
         assertThat(requestId(get("/actuator/health"))).isNotEqualTo(requestId(response));
+    }
+
+    @Test
+    void servesSwaggerAssetsAndKeepsTheApiContentPolicyRestrictive() throws Exception {
+        var page = get("/swagger-ui/index.html");
+        assertThat(page.statusCode()).isEqualTo(200);
+        assertThat(page.body()).contains("swagger-ui-bundle.js");
+        assertThat(page.headers().firstValue("Content-Security-Policy").orElseThrow())
+            .contains("script-src 'self'", "frame-ancestors 'none'");
+        assertThat(get("/swagger-ui/swagger-ui-bundle.js").statusCode()).isEqualTo(200);
+        var initializer = get("/swagger-ui/swagger-initializer.js");
+        assertThat(initializer.statusCode()).isEqualTo(200);
+        assertThat(initializer.body()).contains("requestInterceptor", "XSRF-TOKEN", "X-XSRF-TOKEN");
+        var config = get("/v3/api-docs/swagger-config");
+        assertThat(config.statusCode()).isEqualTo(200);
+        assertThat(config.body()).contains("/v3/api-docs");
+
+        var spec = get("/v3/api-docs");
+        assertThat(spec.statusCode()).isEqualTo(200);
+        assertThat(spec.body()).contains("/api/auth/session", "/api/auth/logout", "application/problem+json")
+            .doesNotContain("/test-failure", "/actuator/health");
+        assertThat(spec.headers().firstValue("Content-Security-Policy").orElseThrow())
+            .isEqualTo("default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+        var yaml = get("/v3/api-docs.yaml");
+        assertThat(yaml.statusCode()).isEqualTo(200);
+        assertThat(yaml.body()).contains("openapi:", "/api/auth/logout:");
     }
 
     @Test
@@ -173,7 +200,8 @@ class LojaPixApplicationTests {
     @Configuration(proxyBeanMethods = false)
     @EnableAutoConfiguration(exclude = UserDetailsServiceAutoConfiguration.class)
     @Profile("web-infrastructure-test")
-    @Import({SecurityConfiguration.class, TestController.class, ApiExceptionHandler.class, RequestIdFilter.class})
+    @Import({SecurityConfiguration.class, OpenApiConfiguration.class, TestController.class,
+        ApiExceptionHandler.class, RequestIdFilter.class})
     static class WebTestConfiguration {
     }
 
