@@ -1,0 +1,20 @@
+# Configuração local e credenciais
+.env
+.env.*
+!.env.example
+
+# Java e Maven
+target/
+
+# Angular e Node
+node_modules/
+.angular/
+dist/
+coverage/
+
+# IDE e sistema operacional
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
