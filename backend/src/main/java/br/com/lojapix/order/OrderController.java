@@ -1,7 +1,11 @@
 package br.com.lojapix.order;
 
+import br.com.lojapix.gateway.PaymentGateway;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import java.net.URI;
+import java.util.Locale;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -40,5 +44,17 @@ public class OrderController {
         @PathVariable UUID id, @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String key
     ) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(orders.get(id, key));
+    }
+
+    @PostMapping("/{id}/simulate")
+    public ResponseEntity<OrderResponse> simulate(
+        @PathVariable UUID id, @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String key,
+        @Valid @RequestBody SimulationRequest request
+    ) {
+        var action = PaymentGateway.Action.valueOf(request.action().toUpperCase(Locale.ROOT));
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(orders.simulate(id, key, action));
+    }
+
+    public record SimulationRequest(@NotBlank @Pattern(regexp = "approve|decline|cancel|expire") String action) {
     }
 }

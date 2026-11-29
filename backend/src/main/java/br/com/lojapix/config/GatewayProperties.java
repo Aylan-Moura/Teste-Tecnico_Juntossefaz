@@ -9,7 +9,13 @@ import org.springframework.validation.annotation.Validated;
 
 @Validated
 @ConfigurationProperties("gateway")
-public record GatewayProperties(@NotNull URI baseUrl, @NotBlank String token) {
+public record GatewayProperties(@NotNull URI baseUrl, @NotBlank String token, boolean simulationEnabled) {
+    private static final URI SANDBOX = URI.create("https://www.juntosefaz.com.br/gateway/api/v1");
+
+    public boolean isSimulationAvailable() {
+        return simulationEnabled && SANDBOX.equals(baseUrl);
+    }
+
     @AssertTrue(message = "Gateway base URL must use HTTPS with a host and no user info, query or fragment")
     public boolean isSecureBaseUrl() {
         return baseUrl == null || (

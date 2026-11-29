@@ -17,12 +17,15 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -31,7 +34,10 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.ObjectMapper;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "gateway.token=checkout-test")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+    "gateway.token=checkout-test", "gateway.simulation-enabled=true",
+    "gateway.base-url=https://www.juntosefaz.com.br/gateway/api/v1"
+})
 class CheckoutIT {
     private static final PostgresTestDatabase DATABASE = new PostgresTestDatabase();
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -168,6 +174,97 @@ class CheckoutIT {
             assertThat(body.get("status").asText()).isEqualTo("PAID");
             assertThat(body.get("paymentStatus").asText()).isEqualTo("PAID");
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"approve,PAID", "decline,FAILED", "cancel,CANCELED", "expire,EXPIRED"})
+    void simulatesAndPersistsAnAuthorizedPendingOrder(String action, PaymentStatus expected) throws Exception {
+        String paymentId = UUID.randomUUID().toString();
+        when(gateway.createPayment(anyLong(), any())).thenReturn(
+            new PaymentGateway.Result(paymentId, Optional.of(PaymentStatus.PENDING), "test-pix"));
+        when(gateway.simulateAction(any(), any())).thenReturn(
+            new PaymentGateway.Result(paymentId, Optional.of(expected), null));
+
+        String key = key();
+        try (var client = HttpClient.newHttpClient()) {
+            var created = JSON.readTree(send(client, post(key, CHECKOUT)).body());
+            String path = "/api/orders/" + created.get("id").asText();
+            assertThat(send(client, simulate(path, key(), action)).statusCode()).isEqualTo(404);
+            assertThat(send(client, simulate(path, null, action)).statusCode()).isEqualTo(404);
+            assertThat(send(client, simulate(path, key, "refund")).statusCode()).isEqualTo(400);
+
+            var response = send(client, simulate(path, key, action));
+            assertThat(response.statusCode()).isEqualTo(200);
+            assertThat(created.get("simulationEnabled").asBoolean()).isTrue();
+            var body = JSON.readTree(response.body());
+            assertThat(body.get("status").asText()).isEqualTo(expected.name());
+            assertThat(body.get("paymentStatus").asText()).isEqualTo(expected.name());
+            assertThat(body.get("pixCode").asText()).isEqualTo("test-pix");
+            assertThat(JSON.readTree(send(client, request(path, key).GET().build()).body())).isEqualTo(body);
+            assertThat(send(client, simulate(path, key, action)).statusCode()).isEqualTo(409);
+            verify(gateway).simulateAction(paymentId, PaymentGateway.Action.valueOf(
+                action.toUpperCase(Locale.ROOT)));
+            verify(gateway, times(1)).simulateAction(any(), any());
+        }
+    }
+
+    @Test
+    void keepsThePendingStatusWhenSimulationFailsOrReturnsAnUnexpectedStatus() throws Exception {
+        String paymentId = "failed-simulation";
+        when(gateway.createPayment(anyLong(), any())).thenReturn(
+            new PaymentGateway.Result(paymentId, Optional.of(PaymentStatus.PENDING), "test-pix"));
+        when(gateway.simulateAction(paymentId, PaymentGateway.Action.APPROVE))
+            .thenThrow(new GatewayException(GatewayException.Reason.TIMEOUT))
+            .thenReturn(new PaymentGateway.Result(paymentId, Optional.of(PaymentStatus.CANCELED), null));
+
+        String key = key();
+        try (var client = HttpClient.newHttpClient()) {
+            var created = JSON.readTree(send(client, post(key, CHECKOUT)).body());
+            String path = "/api/orders/" + created.get("id").asText();
+            assertThat(send(client, simulate(path, key, "approve")).statusCode()).isEqualTo(504);
+            assertThat(send(client, simulate(path, key, "approve")).statusCode()).isEqualTo(502);
+            var stored = JSON.readTree(send(client, request(path, key).GET().build()).body());
+            assertThat(stored.get("status").asText()).isEqualTo("PENDING");
+            assertThat(stored.get("paymentStatus").asText()).isEqualTo("PENDING");
+        }
+    }
+
+    @Test
+    void concurrentSimulationActionsOnlyApplyOneOutcome() throws Exception {
+        String paymentId = "concurrent-simulation";
+        var gatewayEntered = new CountDownLatch(1);
+        var releaseGateway = new CountDownLatch(1);
+        when(gateway.createPayment(anyLong(), any())).thenReturn(
+            new PaymentGateway.Result(paymentId, Optional.of(PaymentStatus.PENDING), "test-pix"));
+        when(gateway.simulateAction(paymentId, PaymentGateway.Action.APPROVE)).thenAnswer(call -> {
+            gatewayEntered.countDown();
+            assertThat(releaseGateway.await(8, TimeUnit.SECONDS)).isTrue();
+            return new PaymentGateway.Result(paymentId, Optional.of(PaymentStatus.PAID), null);
+        });
+
+        String key = key();
+        try (var client = HttpClient.newHttpClient()) {
+            var created = JSON.readTree(send(client, post(key, CHECKOUT)).body());
+            String path = "/api/orders/" + created.get("id").asText();
+            var first = client.sendAsync(simulate(path, key, "approve"), HttpResponse.BodyHandlers.ofString());
+            try {
+                assertThat(gatewayEntered.await(5, TimeUnit.SECONDS)).isTrue();
+                var competing = client.sendAsync(simulate(path, key, "cancel"), HttpResponse.BodyHandlers.ofString());
+                var pending = send(client, request(path, key).GET().build());
+                assertThat(JSON.readTree(pending.body()).get("status").asText()).isEqualTo("PENDING");
+                releaseGateway.countDown();
+                assertThat(first.get(5, TimeUnit.SECONDS).statusCode()).isEqualTo(200);
+                assertThat(competing.get(5, TimeUnit.SECONDS).statusCode()).isEqualTo(409);
+                verify(gateway, times(1)).simulateAction(any(), any());
+            } finally {
+                releaseGateway.countDown();
+            }
+        }
+    }
+
+    private HttpRequest simulate(String path, String key, String action) {
+        return request(path + "/simulate", key).header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString("{\"action\":\"" + action + "\"}")).build();
     }
 
     private HttpRequest post(String key, String body) {

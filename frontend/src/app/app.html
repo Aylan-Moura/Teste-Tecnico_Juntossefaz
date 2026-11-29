@@ -50,13 +50,8 @@
 
     <section class="panel" aria-labelledby="checkout-title">
       <h2 id="checkout-title" #panelHeading tabindex="-1">{{ panelTitle() }}</h2>
-      @if (receipt(); as order) {
-        <p role="status">Pedido {{ order.id }}</p>
-        @if (order.pixCode; as code) {
-          <label for="pix-code">Código Pix de teste</label>
-          <textarea id="pix-code" rows="3" readonly [value]="code"></textarea>
-          <p>Este código é simulado e não pode ser pago.</p>
-        }
+      @if (receipt(); as checkout) {
+        <app-order-status [initialOrder]="checkout.order" [checkoutKey]="checkout.key" />
         <button type="button" class="secondary" (click)="returnToCatalog()">
           Voltar ao catálogo
         </button>

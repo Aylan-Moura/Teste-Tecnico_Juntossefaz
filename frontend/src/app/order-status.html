@@ -1,0 +1,29 @@
+<p class="status" role="status">{{ statusLabel() }}</p>
+<p class="reference">Pedido {{ order().id }}</p>
+
+@if (order().status === 'PENDING') {
+  @if (order().pixCode; as code) {
+    <label for="pix-code">Código Pix de teste</label>
+    <textarea id="pix-code" rows="3" readonly [value]="code"></textarea>
+    <p>Este código é simulado e não pode ser pago.</p>
+  }
+
+  @if (order().simulationEnabled) {
+    <fieldset [disabled]="simulating()">
+      <legend>Simulação no ambiente de teste</legend>
+      @for (action of actions; track action.value) {
+        <button type="button" (click)="simulate(action.value)">{{ action.label }}</button>
+      }
+    </fieldset>
+  }
+}
+
+@if (simulating()) {
+  <p role="status">Simulando pagamento…</p>
+}
+@if (pollingError()) {
+  <p class="error" role="status">Não foi possível atualizar o status. Tentaremos novamente.</p>
+}
+@if (simulationError(); as error) {
+  <p class="error" role="alert">{{ error }}</p>
+}

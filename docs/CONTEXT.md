@@ -6,6 +6,7 @@ Stack: Java (LTS) + Spring Boot, Angular, PostgreSQL, Flyway, Docker Compose, Gi
 Prazo do desafio: 3 dias úteis. Repositório novo e independente (NÃO é fork).
 
 ## Estado atual
+- T08: MVP com acompanhamento automático do pedido e painel de simulação habilitado apenas para o sandbox.
 - T07: catálogo responsivo e checkout Pix em Angular, com formulário reativo, feedback de carregamento e exibição do Pix simulado.
 - T06: catálogo, criação idempotente e consulta protegida de pedidos no banco local.
 - T05: adaptador RestClient, fake e contrato do gateway com WireMock.
@@ -18,6 +19,7 @@ Prazo do desafio: 3 dias úteis. Repositório novo e independente (NÃO é fork)
 ## Decisões importantes
 - Persistir status localmente e aplicar a transição PENDING → PAID após aprovação no sandbox.
 - O front usa URLs relativas e proxy local para a API. O checkout reutiliza a chave para os mesmos dados enquanto a página permanece aberta.
+- A simulação exige a chave original e serializa operações concorrentes sobre o mesmo pagamento. O status só muda após a confirmação esperada do sandbox.
 
 ## Pegadinhas já descobertas
 - Ver docs/gateway-findings.md (resumo aqui quando houver)
@@ -26,7 +28,7 @@ Prazo do desafio: 3 dias úteis. Repositório novo e independente (NÃO é fork)
 - Em backend, use o Maven Wrapper com verify para compilar, rodar Checkstyle e testar a persistência. Use Docker ou as variáveis TEST_DB_* conforme o README.
 
 ## Próxima tarefa
-- T08: adicionar a tela de status com polling e o painel de simulação.
+- T09 depende da confirmação de entrega de webhooks. A entrega permanece sem confirmação.
 
 ## Riscos abertos
 - Webhooks do gateway: não confirmado se existe entrega real (validar na T01)

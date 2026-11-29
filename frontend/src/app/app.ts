@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
+import { OrderReceipt, OrderStatus } from './order-status';
 
 interface Product {
   id: number;
@@ -17,15 +18,10 @@ interface CheckoutRequest {
   method: 'pix';
 }
 
-interface OrderReceipt {
-  id: string;
-  pixCode: string | null;
-}
-
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 @Component({
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, OrderStatus],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
@@ -44,7 +40,7 @@ export class App {
   protected readonly selected = signal<Product | null>(null);
   protected readonly sending = signal(false);
   protected readonly checkoutError = signal('');
-  protected readonly receipt = signal<OrderReceipt | null>(null);
+  protected readonly receipt = signal<{ order: OrderReceipt; key: string } | null>(null);
   protected readonly panelTitle = computed(() =>
     this.receipt() ? 'Pedido recebido' : 'Checkout Pix',
   );
@@ -123,8 +119,8 @@ export class App {
       })
       .pipe(finalize(() => this.sending.set(false)))
       .subscribe({
-        next: (receipt) => {
-          this.receipt.set(receipt);
+        next: (order) => {
+          this.receipt.set({ order, key });
           this.form.reset();
           this.panelHeading().nativeElement.focus();
         },

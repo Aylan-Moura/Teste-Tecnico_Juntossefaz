@@ -112,6 +112,8 @@ sequenceDiagram
 ```
 A criação reserva o pedido e a chave no banco antes da chamada externa. O cliente guarda a chave UUID v4 para repetir a criação e consultar seu pedido. A API guarda a chave em hash e uma impressão dos dados validados para detectar reutilização com outro conteúdo. O polling lê só o nosso banco. O GET do gateway não serve: o sandbox não guarda dados e responde sempre `pending`.
 
+O painel fica ativo com `SIMULATION_ENABLED=true` e a URL oficial do sandbox. O POST de simulação exige a chave original. O back-end bloqueia a linha do pagamento durante a chamada ao sandbox para serializar desfechos concorrentes. A confirmação esperada atualiza pedido e pagamento na mesma transação. Respostas inesperadas ou erros preservam o status local.
+
 ## 8. Segurança (OWASP Top 10, ASVS nível 1, API Security Top 10)
 | Área | Prática |
 |---|---|

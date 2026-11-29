@@ -1,5 +1,6 @@
 package br.com.lojapix.order;
 
+import br.com.lojapix.config.GatewayProperties;
 import br.com.lojapix.gateway.GatewayException;
 import br.com.lojapix.gateway.PaymentGateway;
 import br.com.lojapix.payment.Payment;
@@ -29,16 +30,18 @@ public class OrderService {
     private final ProductRepository products;
     private final PaymentRepository payments;
     private final PaymentGateway gateway;
+    private final GatewayProperties gatewayProperties;
     private final TransactionTemplate transaction;
 
     public OrderService(
         OrderRepository orders, ProductRepository products, PaymentRepository payments, PaymentGateway gateway,
-        PlatformTransactionManager transactionManager
+        GatewayProperties gatewayProperties, PlatformTransactionManager transactionManager
     ) {
         this.orders = orders;
         this.products = products;
         this.payments = payments;
         this.gateway = gateway;
+        this.gatewayProperties = gatewayProperties;
         this.transaction = new TransactionTemplate(transactionManager);
     }
 
@@ -72,7 +75,7 @@ public class OrderService {
             var payment = payments.findById(attempt.paymentId()).orElseThrow();
             payment.recordGatewayPayment(response.gatewayPaymentId(), response.pixCode());
             response.status().ifPresent(next -> transition(payment, next));
-            return new Creation(OrderResponse.from(payment), true);
+            return new Creation(responseFor(payment), true);
         });
     }
 
@@ -82,7 +85,35 @@ public class OrderService {
         }
         String storedKey = digest(key.toLowerCase(Locale.ROOT));
         return transaction.execute(status -> payments.findByOrderIdAndIdempotencyKey(orderId, storedKey)
-            .map(OrderResponse::from).orElseThrow(OrderService::orderNotFound));
+            .map(this::responseFor).orElseThrow(OrderService::orderNotFound));
+    }
+
+    public OrderResponse simulate(UUID orderId, String key, PaymentGateway.Action action) {
+        if (!gatewayProperties.isSimulationAvailable() || !isCheckoutKey(key)) {
+            throw orderNotFound();
+        }
+        String storedKey = digest(key.toLowerCase(Locale.ROOT));
+        var expected = switch (action) {
+            case APPROVE -> PaymentStatus.PAID;
+            case DECLINE -> PaymentStatus.FAILED;
+            case CANCEL -> PaymentStatus.CANCELED;
+            case EXPIRE -> PaymentStatus.EXPIRED;
+        };
+        return transaction.execute(status -> {
+            // Serializa ações concorrentes sobre o mesmo pagamento até a confirmação do sandbox.
+            var payment = payments.lockForSimulation(orderId, storedKey).orElseThrow(OrderService::orderNotFound);
+            String gatewayId = payment.getGatewayPaymentId();
+            if (gatewayId == null || payment.getStatus() != PaymentStatus.PENDING
+                || payment.getOrder().getStatus() != PaymentStatus.PENDING) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Somente pagamentos Pix pendentes podem ser simulados.");
+            }
+            var result = gateway.simulateAction(gatewayId, action);
+            if (!gatewayId.equals(result.gatewayPaymentId()) || result.status().orElse(null) != expected) {
+                throw new GatewayException(GatewayException.Reason.INVALID_RESPONSE);
+            }
+            transition(payment, expected);
+            return responseFor(payment);
+        });
     }
 
     private Attempt reserve(String storedKey, String fingerprint, Long productId) {
@@ -105,7 +136,7 @@ public class OrderService {
         }
     }
 
-    private static Attempt replay(Payment payment, String fingerprint) {
+    private Attempt replay(Payment payment, String fingerprint) {
         if (!fingerprint.equals(payment.getCheckoutFingerprint())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A chave já foi usada com outros dados.");
         }
@@ -115,7 +146,11 @@ public class OrderService {
         if (payment.getGatewayPaymentId() == null) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "O processamento desse pagamento está pendente.");
         }
-        return new Attempt(null, null, 0, OrderResponse.from(payment));
+        return new Attempt(null, null, 0, responseFor(payment));
+    }
+
+    private OrderResponse responseFor(Payment payment) {
+        return OrderResponse.from(payment, gatewayProperties.isSimulationAvailable());
     }
 
     private static void transition(Payment payment, PaymentStatus next) {

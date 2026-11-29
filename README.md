@@ -1,6 +1,6 @@
 # Loja digital com checkout Pix
 
-Projeto do desafio Full Stack Júnior da Juntos Se Faz. A aplicação oferecerá um catálogo de produtos digitais, checkout Pix e consulta de status do pedido. A integração usa o sandbox Juntos Se Faz, com dados fictícios e sem movimentação de dinheiro.
+Projeto do desafio Full Stack Júnior da Juntos Se Faz. A aplicação oferece um catálogo de produtos digitais, checkout Pix e acompanhamento do pedido. A integração usa o sandbox Juntos Se Faz, com dados fictícios e sem movimentação de dinheiro.
 
 ## Stack
 
@@ -45,6 +45,7 @@ Na inicialização, o Flyway cria as tabelas e carrega três produtos de exemplo
 - `GET /api/products` lista os produtos ativos e seus preços em centavos.
 - `POST /api/orders` recebe `productId`, `payerName`, `payerEmail` e `method` igual a `pix`. Envie `Idempotency-Key` com um UUID v4 aleatório e use dados fictícios. O preço vem do catálogo.
 - `GET /api/orders/{id}` retorna os dados do pedido a partir do PostgreSQL. Envie a mesma chave usada na criação e mantenha-a privada.
+- `POST /api/orders/{id}/simulate` recebe `action` com um dos valores `approve`, `decline`, `cancel` ou `expire`. Envie a chave original. A API devolve o pedido atualizado em caso de sucesso, `404` se a simulação estiver desabilitada e `409` se o pagamento estiver em um estado incompatível.
 
 A criação retorna `201` e a repetição concluída retorna `200` com a representação atual do mesmo pedido. A chave usada com outros dados ou com um processamento ainda em andamento retorna `409`. Uma falha registrada do gateway é devolvida novamente para a mesma chave. O código Pix retornado é simulado.
 
@@ -64,7 +65,9 @@ npm ci
 npm start
 ```
 
-Abra `http://localhost:4200`, escolha um produto e use nome e e-mail fictícios para gerar um Pix de teste. O servidor de desenvolvimento encaminha `/api` para a porta 8080. O código gerado é visível na confirmação do pedido.
+Abra `http://localhost:4200`, escolha um produto e use nome e e-mail fictícios para gerar um Pix de teste. O servidor de desenvolvimento encaminha `/api` para a porta 8080. A confirmação exibe o código Pix e atualiza o status automaticamente a cada três segundos enquanto o pedido estiver pendente.
+
+Para testar os quatro desfechos pelo painel, inicie o back-end com `SIMULATION_ENABLED=true` e use a URL padrão do sandbox. A simulação é desativada por padrão e o painel fica visível somente em pedidos pendentes quando a API indica que o recurso está disponível.
 
 No diretório `frontend/`, use `npm test -- --watch=false` para os testes do checkout, `npm run lint` para o ESLint, `npm run format:check` para a formatação e `npm run build` para o build de produção.
 
