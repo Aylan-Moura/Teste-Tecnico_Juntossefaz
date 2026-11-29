@@ -141,7 +141,7 @@ O painel fica ativo com `SIMULATION_ENABLED=true` e a URL oficial do sandbox. O 
 - Deploy (opcional): back-end como container + banco gerenciado; front em Vercel/Netlify. JVM pode exigir limitar memória (-Xmx) em planos gratuitos.
 
 ## 10. Gateway Juntos Se Faz: o que a documentação diz e a consequência
-Fonte: https://www.juntosefaz.com.br/gateway/docs (leitura incompleta: não cobre a seção de webhooks).
+Fonte: [documentação oficial do sandbox](https://www.juntosefaz.com.br/gateway/docs). A T09 revisou a seção de webhooks e registrou a decisão em [T09 — Webhooks](tasks/T09-webhooks.md).
 
 | # | Fato | Consequência |
 |---|---|---|

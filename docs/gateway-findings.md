@@ -13,6 +13,6 @@ A documentação do sandbox descreve operações sem persistência e limite de 1
 
 ## Pontos em aberto
 
-- A entrega de webhooks permanece sem confirmação. O recurso documentado responde a operações simuladas sem persistência.
+- Na T09, a referência oficial descreveu `POST /webhooks` como criação de uma resposta simulada sem persistência. A referência lista `url` como campo genérico, sem descrever o registro de um destino, a entrega de eventos de pagamento ou a assinatura. A entrega segue sem confirmação. [Documentação oficial](https://www.juntosefaz.com.br/gateway/docs)
 - Recusa, cancelamento, expiração, erros HTTP e timeouts permanecem sem observação ao vivo. A T05 cobriu esses casos com respostas simuladas do WireMock.
 - Para o MVP, usar apenas Pix. A aplicação deve informar que o código retornado é de teste.
