@@ -157,6 +157,8 @@ export class App {
         return 'Confira os dados do checkout e tente novamente.';
       case 404:
         return 'Este produto está indisponível. Volte ao catálogo para escolher outro.';
+      case 429:
+        return 'Muitas tentativas. Aguarde um pouco e tente novamente com os mesmos dados.';
       case 409:
         return 'O pedido ainda pode estar em processamento. Aguarde e tente com os mesmos dados.';
       default:

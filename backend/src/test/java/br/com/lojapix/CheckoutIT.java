@@ -37,7 +37,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "gateway.token=checkout-test", "gateway.simulation-enabled=true",
-    "gateway.base-url=https://www.juntosefaz.com.br/gateway/api/v1"
+    "gateway.base-url=https://www.juntosefaz.com.br/gateway/api/v1", "app.rate-limit.checkout=100"
 })
 class CheckoutIT {
     private static final PostgresTestDatabase DATABASE = new PostgresTestDatabase();

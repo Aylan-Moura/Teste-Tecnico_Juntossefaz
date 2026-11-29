@@ -78,7 +78,9 @@ export class OrderStatus {
           this.simulationError.set(
             error.status === 409
               ? 'O pedido mudou de status. Aguarde a próxima atualização.'
-              : 'Não foi possível simular o pagamento. Tente novamente.',
+              : error.status === 429
+                ? 'Muitas tentativas. Aguarde um pouco antes de simular novamente.'
+                : 'Não foi possível simular o pagamento. Tente novamente.',
           );
         },
       });

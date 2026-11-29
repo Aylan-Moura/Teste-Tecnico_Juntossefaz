@@ -6,6 +6,7 @@ Stack: Java (LTS) + Spring Boot, Angular, PostgreSQL, Flyway, Docker Compose, Gi
 Prazo do desafio: 3 dias úteis. Repositório novo e independente (NÃO é fork).
 
 ## Estado atual
+- T11: cabeçalhos de segurança, CORS por origem exata, limites por endereço e verificações de dependências e segredos. Consulte o relatório da tarefa.
 - T10: cadastro, login e logout com Spring Security, histórico paginado e autorização dos pedidos pelo dono da conta. O checkout anônimo segue disponível.
 - T09: revisão documental concluída. A implementação do receptor fica condicionada à confirmação de entrega de eventos pelo sandbox.
 - T08: MVP com acompanhamento automático do pedido e painel de simulação habilitado apenas para o sandbox.
@@ -31,7 +32,8 @@ Prazo do desafio: 3 dias úteis. Repositório novo e independente (NÃO é fork)
 - Em backend, use o Maven Wrapper com verify para compilar, rodar Checkstyle e testar a persistência. Use Docker ou as variáveis TEST_DB_* conforme o README.
 
 ## Próxima tarefa
-- T11 conforme o plano. Retomar a T09 se houver confirmação de entrega e contrato de assinatura.
+- T12 conforme o plano. Retomar a T09 se houver confirmação de entrega e contrato de assinatura.
 
 ## Riscos abertos
+- A auditoria ampliada da T11 identificou componentes vulneráveis embutidos em ferramentas de teste. Os achados estão no [relatório da T11](tasks/T11-seguranca.md).
 - Entrega e assinatura de webhooks seguem sem confirmação. Ver os achados da T09.

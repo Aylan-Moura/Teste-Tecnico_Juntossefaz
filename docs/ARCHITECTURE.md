@@ -126,11 +126,11 @@ O painel fica ativo com `SIMULATION_ENABLED=true` e a URL oficial do sandbox. O 
 | Autorização | Todo acesso a pedido verifica o dono (IDOR). UUID |
 | Webhook | Só se o gateway enviar eventos. Endpoint sem sessão, com validação de assinatura. Idempotente |
 | Dinheiro | Preço do servidor. long em centavos, nunca double/float |
-| Headers e CORS | HTTPS em produção, headers do Spring Security, CORS restrito à origem do front |
-| Abuso | Rate limit em pedido e login (ex.: Bucket4j) |
+| Headers e CORS | Cabeçalhos do Spring Security e políticas explícitas de conteúdo, referência e permissões na API. CORS habilitado para uma origem exata opcional. HSTS em HTTPS |
+| Abuso | Limite por endereço e instância de 10 escritas de conta e de 30 escritas de checkout por minuto. O gateway mantém o limite separado de 120 chamadas por minuto |
 | Erros | @RestControllerAdvice com ProblemDetail (RFC 9457), sem stack trace, log com request-id |
 | Logs | Sem token, credencial ou dados de pagamento. Mascarar CPF e e-mail |
-| Dependências | Dependabot e OWASP Dependency-Check. Actuator expõe só health |
+| Dependências | Perfil Maven security-audit para OWASP Dependency-Check e npm audit no Angular. Actuator expõe apenas health |
 | Container | Imagem enxuta (JRE), usuário não root |
 
 ## 9. Testes e CI

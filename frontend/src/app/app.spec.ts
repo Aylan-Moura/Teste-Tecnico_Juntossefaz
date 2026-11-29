@@ -109,7 +109,11 @@ describe('Checkout Pix', () => {
     expect(retry.request.headers.get('Idempotency-Key')).toBe(
       first.request.headers.get('Idempotency-Key'),
     );
-    retry.flush({ status: 409 }, { status: 409, statusText: 'Conflict' });
+    retry.flush({ status: 429 }, { status: 429, statusText: 'Too Many Requests' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(
+      'Muitas tentativas',
+    );
 
     app.form.controls.payerName.setValue('Outra Pessoa');
     app.submit();

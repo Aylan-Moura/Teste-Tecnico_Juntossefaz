@@ -6,6 +6,7 @@ import br.com.lojapix.config.SecurityConfiguration;
 import br.com.lojapix.gateway.GatewayException;
 import br.com.lojapix.shared.ApiExceptionHandler;
 import br.com.lojapix.shared.RequestIdFilter;
+import java.net.CookieManager;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -20,14 +21,17 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Profile;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @SpringBootTest(classes = LojaPixApplicationTests.WebTestConfiguration.class,
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration"
+    "spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
+    "app.cors.allowed-origin=https://loja.example.test"
 })
 @ActiveProfiles("web-infrastructure-test")
 class LojaPixApplicationTests {
@@ -80,6 +84,81 @@ class LojaPixApplicationTests {
         assertThat(response.body()).contains("Falha ao processar o pagamento no gateway.", requestId(response));
     }
 
+    @Test
+    void returnsSecurityHeadersForApiResponses() throws Exception {
+        var headers = get("/actuator/health").headers();
+        assertThat(headers.firstValue("X-Content-Type-Options")).contains("nosniff");
+        assertThat(headers.firstValue("X-Frame-Options")).contains("DENY");
+        assertThat(headers.firstValue("Content-Security-Policy")).contains(
+            "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+        assertThat(headers.firstValue("Referrer-Policy")).contains("no-referrer");
+        assertThat(headers.firstValue("Permissions-Policy")).contains("camera=(), microphone=(), geolocation=()");
+        assertThat(headers.firstValue("Strict-Transport-Security")).isEmpty();
+    }
+
+    @Test
+    void allowsCorsOnlyForTheConfiguredOriginAndCheckoutHeaders() throws Exception {
+        try (var client = HttpClient.newHttpClient()) {
+            var allowed = client.send(preflight("https://loja.example.test"), HttpResponse.BodyHandlers.ofString());
+            assertThat(allowed.statusCode()).isEqualTo(200);
+            assertThat(allowed.headers().firstValue("Access-Control-Allow-Origin")).contains("https://loja.example.test");
+            assertThat(allowed.headers().firstValue("Access-Control-Allow-Headers").orElseThrow())
+                .containsIgnoringCase("X-XSRF-TOKEN").containsIgnoringCase("Idempotency-Key");
+            assertThat(allowed.headers().firstValue("Access-Control-Allow-Credentials")).contains("true");
+
+            var denied = client.send(preflight("https://outra.example.test"), HttpResponse.BodyHandlers.ofString());
+            assertThat(denied.statusCode()).isEqualTo(403);
+            assertThat(denied.headers().firstValue("Access-Control-Allow-Origin")).isEmpty();
+        }
+    }
+
+    @Test
+    void limitsCheckoutByConnectionAddressAndReturnsRetryAfter() throws Exception {
+        try (var client = HttpClient.newHttpClient()) {
+            for (int requestNumber = 0; requestNumber <= 30; requestNumber++) {
+                var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/orders"))
+                    .header("X-Forwarded-For", "192.0.2." + requestNumber)
+                    .POST(HttpRequest.BodyPublishers.noBody()).build();
+                var response = client.send(request, HttpResponse.BodyHandlers.ofString());
+                assertThat(response.statusCode()).isEqualTo(requestNumber < 30 ? 200 : 429);
+                if (response.statusCode() == 429) {
+                    assertThat(response.headers().firstValue("Retry-After").orElseThrow()).matches("[1-9][0-9]?");
+                    assertThat(response.headers().firstValue("Content-Type").orElseThrow())
+                        .startsWith("application/problem+json");
+                    assertThat(response.body()).contains(requestId(response));
+                }
+            }
+            assertThat(get("/actuator/health").statusCode()).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void sharesTheAccountQuotaAcrossLoginAndRegistration() throws Exception {
+        var cookies = new CookieManager();
+        try (var client = HttpClient.newBuilder().cookieHandler(cookies).build()) {
+            String base = "http://localhost:" + port;
+            var session = HttpRequest.newBuilder(URI.create(base + "/api/auth/session")).GET().build();
+            assertThat(client.send(session, HttpResponse.BodyHandlers.discarding()).statusCode()).isEqualTo(200);
+            String token = cookies.getCookieStore().getCookies().stream()
+                .filter(cookie -> cookie.getName().equals("XSRF-TOKEN")).findFirst().orElseThrow().getValue();
+            for (int attempt = 0; attempt <= 10; attempt++) {
+                String action = attempt % 2 == 0 ? "login" : "register";
+                var request = HttpRequest.newBuilder(URI.create(base + "/api/auth/" + action))
+                    .header("X-XSRF-TOKEN", token).POST(HttpRequest.BodyPublishers.noBody()).build();
+                var response = client.send(request, HttpResponse.BodyHandlers.discarding());
+                assertThat(response.statusCode()).isEqualTo(attempt < 10 ? 200 : 429);
+            }
+        }
+    }
+
+    private HttpRequest preflight(String origin) {
+        return HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/orders"))
+            .header("Origin", origin)
+            .header("Access-Control-Request-Method", "POST")
+            .header("Access-Control-Request-Headers", "Content-Type, Idempotency-Key, X-XSRF-TOKEN")
+            .method("OPTIONS", HttpRequest.BodyPublishers.noBody()).build();
+    }
+
     private HttpResponse<String> get(String path) throws Exception {
         try (var client = HttpClient.newHttpClient()) {
             var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).build();
@@ -100,6 +179,19 @@ class LojaPixApplicationTests {
 
     @RestController
     static class TestController {
+        @GetMapping("/api/auth/session")
+        void session(CsrfToken token) {
+            token.getToken();
+        }
+
+        @PostMapping({"/api/auth/login", "/api/auth/register"})
+        void accountAction() {
+        }
+
+        @PostMapping("/api/orders")
+        void createOrder() {
+        }
+
         @GetMapping("/test-gateway-failure/{reason}")
         void gatewayFail(@PathVariable GatewayException.Reason reason) {
             throw new GatewayException(reason);

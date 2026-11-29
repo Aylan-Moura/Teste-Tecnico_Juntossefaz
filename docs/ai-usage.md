@@ -16,3 +16,4 @@ O desafio exige: ferramentas usadas, etapas, trechos gerados, finalidade e como 
 | T08 | Codex | Implementou o acompanhamento do pedido, o painel de simulação e a persistência dos desfechos | Revisão do candidato pendente | Executou Maven com PostgreSQL, testes Angular e um fluxo completo no Edge com o gateway fake |
 | T09 | Codex | Revisou a documentação do sandbox e registrou a decisão sobre webhooks | Revisão do candidato pendente | Conferiu as operações do recurso e a ausência de um contrato público de entrega e assinatura |
 | T10 | Codex | Implementou cadastro, sessão e histórico de pedidos com autorização | Revisão do candidato pendente | Executou Maven com PostgreSQL, testes e verificações Angular, e o fluxo de conta no Edge com gateway fake |
+| T11 | Codex | Implementou cabeçalhos, CORS, rate limit e perfil de auditoria | Revisão do candidato pendente | Executou testes, scanners e verificação de conta pelo proxy Angular |

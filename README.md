@@ -87,6 +87,14 @@ No diretório `frontend/`, use `npm test -- --watch=false` para os testes do che
 
 O `.editorconfig` padroniza UTF-8, LF, indentação e nova linha final. Antes de commitar, execute `git diff --cached --check` para verificar espaços inválidos nas alterações preparadas. O Checkstyle Java roda no `verify` do Maven.
 
+## Verificações de segurança
+
+Por padrão, sirva o Angular e a API na mesma origem. Se precisar permitir CORS, configure `CORS_ALLOWED_ORIGIN` com a origem exata do front-end, como `http://localhost:4200`, sem barra final. Por endereço e por instância, os limites padrão são de 10 escritas de conta por minuto (cadastro e login) e 30 de checkout por minuto (criação e simulação). Ao receber `429`, aguarde os segundos indicados em `Retry-After`. Atrás de um proxy, a API usa o endereço da conexão recebida. A configuração do proxy deve preservar a origem da requisição e tratar o endereço do cliente na borda. Se o proxy terminar TLS e falar por HTTP com a API, configure a origem pública em `CORS_ALLOWED_ORIGIN`, use cookie de sessão `Secure` e aplique HSTS na borda.
+
+Na raiz, execute `gitleaks git --redact` para verificar o histórico e `gitleaks git --pre-commit --staged --redact` para verificar as alterações preparadas. Execute `npm audit` em `frontend/`.
+
+Em `backend/`, configure `NVD_API_KEY` no ambiente e rode `.\mvnw.cmd -Psecurity-audit verify`. O perfil produz relatórios em `backend/target/` e falha ao encontrar CVSS igual ou superior a 7 nas dependências da aplicação. Para incluir também as dependências de teste, acrescente `'-Dsecurity.audit.skip-test-scope=false'`. Consulte o relatório T11 para ver os achados conhecidos desse modo ampliado. Para usar os arquivos JSON da NVD, acrescente `'-DnvdDatafeedUrl=https://nvd.nist.gov/feeds/json/cve/2.0/nvdcve-2.0-{0}.json.gz'`. O perfil normal de testes continua disponível sem a auditoria.
+
 ## Uso de IA
 
 O Codex auxiliou na revisão do plano, na validação do sandbox, na preparação do repositório e na implementação do back-end. Consulte o [registro de uso de IA](docs/ai-usage.md) para ver as contribuições, verificações e o estado da revisão pelo candidato.

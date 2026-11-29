@@ -118,9 +118,11 @@ export class Account {
           this.error.set(
             error.status === 401
               ? 'E-mail ou senha inválidos.'
-              : error.status === 409
-                ? 'Já existe uma conta para este e-mail.'
-                : 'Não foi possível concluir a solicitação. Tente novamente.',
+              : error.status === 429
+                ? 'Muitas tentativas. Aguarde um pouco e tente novamente.'
+                : error.status === 409
+                  ? 'Já existe uma conta para este e-mail.'
+                  : 'Não foi possível concluir a solicitação. Tente novamente.',
           );
         },
       });
