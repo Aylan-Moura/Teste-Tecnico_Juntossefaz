@@ -15,7 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "gateway.base-url=https://sandbox.invalid/api",
-    "gateway.token=test-token"
+    "gateway.token=test-token",
+    "spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration"
 })
 @Import(LojaPixApplicationTests.TestController.class)
 class LojaPixApplicationTests {

@@ -8,3 +8,4 @@ O desafio exige: ferramentas usadas, etapas, trechos gerados, finalidade e como 
 | T01 | Codex | Consultou documentação, executou testes no sandbox e registrou fixtures | Revisão do candidato pendente | Respostas HTTP 201 e 200 observadas e campos das fixtures conferidos |
 | T00 | Codex | Preparou pastas, regras Git, formatação e README | Revisão do candidato pendente | Verificou arquivos ignorados e espaços inválidos no diff |
 | T02 | Codex | Gerou a base no Spring Initializr e implementou testes, validação, logs, erros e health | Revisão do candidato pendente | Verificou falhas iniciais, Maven verify e health local |
+| T03 | Codex | Escreveu migrações, entidades JPA, repositórios e testes de integração | Revisão do candidato pendente | Confirmou a falha inicial e executou Maven verify com PostgreSQL local 17.12 |

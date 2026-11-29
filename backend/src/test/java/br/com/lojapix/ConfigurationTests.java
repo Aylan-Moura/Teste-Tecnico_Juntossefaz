@@ -7,7 +7,9 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 class ConfigurationTests {
     private final ApplicationContextRunner contextRunner = new ApplicationContextRunner()
-        .withUserConfiguration(LojaPixApplication.class);
+        .withUserConfiguration(LojaPixApplication.class)
+        .withPropertyValues("spring.autoconfigure.exclude="
+            + "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration");
 
     @Test
     void rejectsMissingGatewayToken() {
