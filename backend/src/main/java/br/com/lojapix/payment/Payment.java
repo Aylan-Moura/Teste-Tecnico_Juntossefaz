@@ -3,6 +3,8 @@ package br.com.lojapix.payment;
 import br.com.lojapix.order.Order;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -40,8 +42,9 @@ public class Payment {
     @Column(nullable = false, length = 16)
     private String method;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private String status;
+    private PaymentStatus status;
 
     @Column(nullable = false)
     private long amountCents;
@@ -70,7 +73,7 @@ public class Payment {
         this.idempotencyKey = idempotencyKey;
         this.gateway = "JUNTOS_SE_FAZ";
         this.method = "pix";
-        this.status = "PENDING";
+        this.status = PaymentStatus.PENDING;
         this.amountCents = order.getAmountCents();
     }
 
@@ -82,7 +85,11 @@ public class Payment {
         return amountCents;
     }
 
-    public String getStatus() {
+    public void transitionTo(PaymentStatus next) {
+        status = status.transitionTo(next);
+    }
+
+    public PaymentStatus getStatus() {
         return status;
     }
 }

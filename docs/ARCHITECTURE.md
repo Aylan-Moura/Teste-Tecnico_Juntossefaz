@@ -58,7 +58,7 @@ Fluxo: controller (@Valid) → serviço (regra de negócio) → repositório e g
 | webhook_events (condicional) | id, gateway_event_id (único), payload, signature_valid, processed_at, created_at |
 
 ## 5. Máquina de estados
-Mapeamento proposto (confirmar na T01):
+Mapeamento implementado na T04 com base no contrato documentado. A T01 confirmou pending e approved no sandbox.
 
 | Status do gateway | Origem | Status interno |
 |---|---|---|
@@ -72,7 +72,7 @@ Mapeamento proposto (confirmar na T01):
 | qualquer outro | fora da lista | manter status atual e logar |
 
 Transições válidas: PENDING→PAID, PENDING→FAILED, PENDING→EXPIRED, PENDING→CANCELED, PAID→REFUNDED. Nova tentativa após falha = novo pagamento.
-Qualquer outra transição é ignorada e logada. O gateway NÃO valida transições, então esta máquina é a única proteção.
+A máquina preserva o estado atual em transições inválidas e registra a tentativa em DEBUG. Status desconhecidos geram um aviso sem incluir o valor recebido. Ao integrar o fluxo, aplique as mudanças em pedido e pagamento na mesma transação.
 
 ## 6. Endpoints (rascunho)
 | Método | Rota | Função |

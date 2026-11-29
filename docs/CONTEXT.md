@@ -6,6 +6,7 @@ Stack: Java (LTS) + Spring Boot, Angular, PostgreSQL, Flyway, Docker Compose, Gi
 Prazo do desafio: 3 dias úteis. Repositório novo e independente (NÃO é fork).
 
 ## Estado atual
+- T04: centavos em long, máquina de estados e mapeamento de status implementados.
 - T03: migrações Flyway, catálogo inicial e repositórios JPA em PostgreSQL.
 - T02: fundação Spring Boot, configuração validada, logs com request ID, ProblemDetail e health.
 - T01: criação e aprovação de Pix validadas; fixtures registradas.
@@ -21,7 +22,7 @@ Prazo do desafio: 3 dias úteis. Repositório novo e independente (NÃO é fork)
 - Em backend, use o Maven Wrapper com verify para compilar, rodar Checkstyle e testar a persistência. Use Docker ou as variáveis TEST_DB_* conforme o README.
 
 ## Próxima tarefa
-- T04: dinheiro em centavos, máquina de estados e mapeamento de status.
+- T05: adaptar o cliente do gateway com RestClient, fake e testes com WireMock.
 
 ## Riscos abertos
 - Webhooks do gateway: não confirmado se existe entrega real (validar na T01)

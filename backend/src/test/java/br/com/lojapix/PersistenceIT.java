@@ -7,6 +7,7 @@ import br.com.lojapix.order.Order;
 import br.com.lojapix.order.OrderRepository;
 import br.com.lojapix.payment.Payment;
 import br.com.lojapix.payment.PaymentRepository;
+import br.com.lojapix.payment.PaymentStatus;
 import br.com.lojapix.product.ProductRepository;
 import jakarta.persistence.EntityManager;
 
@@ -95,10 +96,18 @@ class PersistenceIT {
         var storedPayment = payments.findByIdempotencyKey("checkout-payment").orElseThrow();
 
         assertThat(storedOrder.getAmountCents()).isEqualTo(1990);
-        assertThat(storedOrder.getStatus()).isEqualTo("PENDING");
+        assertThat(storedOrder.getStatus()).isEqualTo(PaymentStatus.PENDING);
         assertThat(storedPayment.getId()).isEqualTo(payment.getId());
         assertThat(storedPayment.getAmountCents()).isEqualTo(storedOrder.getAmountCents());
-        assertThat(storedPayment.getStatus()).isEqualTo("PENDING");
+        assertThat(storedPayment.getStatus()).isEqualTo(PaymentStatus.PENDING);
+
+        storedOrder.transitionTo(PaymentStatus.PAID);
+        storedPayment.transitionTo(PaymentStatus.PAID);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(orders.findById(order.getId()).orElseThrow().getStatus()).isEqualTo(PaymentStatus.PAID);
+        assertThat(payments.findById(payment.getId()).orElseThrow().getStatus()).isEqualTo(PaymentStatus.PAID);
     }
 
     @Test

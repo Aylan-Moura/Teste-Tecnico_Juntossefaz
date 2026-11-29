@@ -1,8 +1,11 @@
 package br.com.lojapix.order;
 
+import br.com.lojapix.payment.PaymentStatus;
 import br.com.lojapix.product.Product;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -32,8 +35,9 @@ public class Order {
     @Column(nullable = false, length = 3)
     private String currency;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
-    private String status;
+    private PaymentStatus status;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
@@ -48,9 +52,13 @@ public class Order {
 
     public Order(Product product) {
         this.product = product;
-        this.amountCents = product.getPriceCents();
+        long catalogPriceCents = product.getPriceCents();
+        if (catalogPriceCents <= 0) {
+            throw new IllegalArgumentException("O preço deve ser positivo e expresso em centavos.");
+        }
+        this.amountCents = catalogPriceCents;
         this.currency = "BRL";
-        this.status = "PENDING";
+        this.status = PaymentStatus.PENDING;
     }
 
     public UUID getId() {
@@ -61,7 +69,11 @@ public class Order {
         return amountCents;
     }
 
-    public String getStatus() {
+    public void transitionTo(PaymentStatus next) {
+        status = status.transitionTo(next);
+    }
+
+    public PaymentStatus getStatus() {
         return status;
     }
 }
