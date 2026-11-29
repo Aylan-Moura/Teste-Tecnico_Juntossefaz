@@ -2,6 +2,13 @@ package br.com.lojapix.order;
 
 import br.com.lojapix.auth.AccountIdentity;
 import br.com.lojapix.gateway.PaymentGateway;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.headers.Header;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -23,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
+@Tag(name = "Pedidos")
 @RequestMapping("/api/orders")
 public class OrderController {
     private static final String IDEMPOTENCY_KEY = "Idempotency-Key";
@@ -34,11 +42,28 @@ public class OrderController {
     }
 
     @PostMapping
+    @Operation(summary = "Criar pedido Pix",
+        description = "O preço vem do catálogo. A mesma chave e os mesmos dados recuperam o pedido existente. Com sessão, envie X-XSRF-TOKEN.")
+    @ApiResponse(responseCode = "200", description = "Repetição de uma criação já concluída", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
+    @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
+    @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
+    @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
+    @ApiResponse(responseCode = "409", ref = "#/components/responses/Conflict")
+    @ApiResponse(responseCode = "429", ref = "#/components/responses/TooManyRequests")
+    @ApiResponse(responseCode = "502", ref = "#/components/responses/BadGateway")
+    @ApiResponse(responseCode = "503", ref = "#/components/responses/Unavailable")
+    @ApiResponse(responseCode = "504", ref = "#/components/responses/Timeout")
+    @ApiResponse(responseCode = "201", description = "Pedido criado", useReturnTypeSchema = true,
+        headers = @Header(name = "Location", description = "Caminho do novo pedido"))
     public ResponseEntity<OrderResponse> create(
+        @Parameter(description = "UUID v4 novo para cada compra. Mantenha a chave privada.",
+            schema = @Schema(type = "string", format = "uuid"), example = "6afb7051-3db4-4811-a593-22fe867ab429")
         @RequestHeader(IDEMPOTENCY_KEY) String key,
+        @Parameter(description = "Use true para exigir uma sessão autenticada na criação.")
         @RequestHeader(name = "X-Account-Checkout", defaultValue = "false") boolean accountCheckout,
         @Valid @RequestBody CreateOrderRequest request,
-        @AuthenticationPrincipal AccountIdentity account
+        @Parameter(hidden = true) @AuthenticationPrincipal AccountIdentity account
     ) {
         if (accountCheckout && account == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Entre novamente para criar um pedido na conta.");
@@ -51,25 +76,53 @@ public class OrderController {
     }
 
     @GetMapping
+    @SecurityRequirement(name = "sessao")
+    @Operation(summary = "Listar pedidos da conta",
+        description = "Exige sessão. Retorna até 20 pedidos por página, do mais recente ao mais antigo.")
+    @ApiResponse(responseCode = "200", description = "Histórico paginado", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
+    @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
     public ResponseEntity<OrderHistory> history(
-        @AuthenticationPrincipal AccountIdentity account, @RequestParam(defaultValue = "0") int page
+        @Parameter(hidden = true) @AuthenticationPrincipal AccountIdentity account,
+        @Parameter(description = "Índice da página, começando em zero.", schema = @Schema(minimum = "0"))
+        @RequestParam(defaultValue = "0") int page
     ) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(orders.history(account.id(), page));
     }
 
     @GetMapping("/{id}")
+    @Operation(summary = "Consultar pedido",
+        description = "Retorna o estado do banco local. Use a sessão do dono para pedidos da conta ou a chave original para pedidos anônimos.")
+    @ApiResponse(responseCode = "200", description = "Pedido encontrado", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
+    @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
     public ResponseEntity<OrderResponse> get(
-        @PathVariable UUID id, @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String key,
-        @AuthenticationPrincipal AccountIdentity account
+        @PathVariable UUID id,
+        @Parameter(description = "Chave UUID v4 original, exigida para pedido anônimo.")
+        @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String key,
+        @Parameter(hidden = true) @AuthenticationPrincipal AccountIdentity account
     ) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(orders.get(id, key, ownerId(account)));
     }
 
     @PostMapping("/{id}/simulate")
+    @Operation(summary = "Simular desfecho do Pix",
+        description = "Disponível no sandbox quando habilitado. Use a chave original. Para pedidos da conta, use também a sessão do dono e X-XSRF-TOKEN.")
+    @ApiResponse(responseCode = "200", description = "Pedido atualizado", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
+    @ApiResponse(responseCode = "403", ref = "#/components/responses/Forbidden")
+    @ApiResponse(responseCode = "404", ref = "#/components/responses/NotFound")
+    @ApiResponse(responseCode = "409", ref = "#/components/responses/Conflict")
+    @ApiResponse(responseCode = "429", ref = "#/components/responses/TooManyRequests")
+    @ApiResponse(responseCode = "502", ref = "#/components/responses/BadGateway")
+    @ApiResponse(responseCode = "503", ref = "#/components/responses/Unavailable")
+    @ApiResponse(responseCode = "504", ref = "#/components/responses/Timeout")
     public ResponseEntity<OrderResponse> simulate(
-        @PathVariable UUID id, @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String key,
+        @PathVariable UUID id,
+        @Parameter(required = true, description = "Chave UUID v4 original da criação.")
+        @RequestHeader(name = IDEMPOTENCY_KEY, required = false) String key,
         @Valid @RequestBody SimulationRequest request,
-        @AuthenticationPrincipal AccountIdentity account
+        @Parameter(hidden = true) @AuthenticationPrincipal AccountIdentity account
     ) {
         var action = PaymentGateway.Action.valueOf(request.action().toUpperCase(Locale.ROOT));
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(orders.simulate(id, key, action, ownerId(account)));
@@ -79,6 +132,9 @@ public class OrderController {
         return account == null ? null : account.id();
     }
 
-    public record SimulationRequest(@NotBlank @Pattern(regexp = "approve|decline|cancel|expire") String action) {
+    public record SimulationRequest(
+        @Schema(allowableValues = {"approve", "decline", "cancel", "expire"}, example = "approve")
+        @NotBlank @Pattern(regexp = "approve|decline|cancel|expire") String action
+    ) {
     }
 }

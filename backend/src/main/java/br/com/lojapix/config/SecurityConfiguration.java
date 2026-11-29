@@ -22,9 +22,12 @@ import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.header.writers.ContentSecurityPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -62,12 +65,18 @@ public class SecurityConfiguration {
         var paths = PathPatternRequestMatcher.withDefaults();
         var checkoutRoutes = new OrRequestMatcher(paths.matcher(HttpMethod.POST, "/api/orders"),
             paths.matcher(HttpMethod.POST, "/api/orders/{id}/simulate"));
+        var swaggerUi = new OrRequestMatcher(paths.matcher("/swagger-ui.html"), paths.matcher("/swagger-ui/**"));
+        var apiPolicy = new ContentSecurityPolicyHeaderWriter(
+            "default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+        var swaggerPolicy = new ContentSecurityPolicyHeaderWriter(
+            "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                + "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'");
         var corsSource = apiCors(allowedOrigin.strip());
         return http
             .cors(cors -> cors.configurationSource(corsSource))
             .headers(headers -> headers
-                .contentSecurityPolicy(csp -> csp.policyDirectives(
-                    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"))
+                .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(new NegatedRequestMatcher(swaggerUi), apiPolicy))
+                .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(swaggerUi, swaggerPolicy))
                 .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
                 .addHeaderWriter(new StaticHeadersWriter(
                     "Permissions-Policy", "camera=(), microphone=(), geolocation=()")))

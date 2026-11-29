@@ -67,6 +67,23 @@ jobs:
             jq -e '.status == "UP"'
           curl --fail --silent --show-error http://127.0.0.1:8080/api/products |
             jq -e 'type == "array" and length == 3'
+      - name: Conferir o Swagger UI e o contrato OpenAPI pelo Nginx
+        run: |
+          base=http://127.0.0.1:8080
+          curl --fail --silent --show-error --location "$base/swagger-ui.html" | grep 'swagger-ui-bundle.js'
+          curl --fail --silent --show-error "$base/swagger-ui/swagger-initializer.js" | grep 'X-XSRF-TOKEN'
+          curl --fail --silent --show-error "$base/v3/api-docs/swagger-config" |
+            jq -e '.url == "/v3/api-docs"'
+          curl --fail --silent --show-error "$base/v3/api-docs" |
+            jq -e '
+              .servers[0].url == "/" and
+              (.paths | keys == ["/api/auth/login", "/api/auth/logout", "/api/auth/register", "/api/auth/session",
+                "/api/orders", "/api/orders/{id}", "/api/orders/{id}/simulate", "/api/products"]) and
+              (.paths["/api/orders"].post.parameters | any(.name == "Idempotency-Key" and .required)) and
+              (.paths["/api/orders"].post.responses | has("201") and has("409")) and
+              (.paths["/api/auth/logout"].post.responses | has("204")) and
+              (.components.responses.Conflict.content | has("application/problem+json"))
+            '
       - name: Mostrar logs em caso de falha
         if: failure()
         run: docker compose logs --no-color
