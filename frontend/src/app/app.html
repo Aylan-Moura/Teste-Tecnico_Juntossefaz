@@ -1,0 +1,126 @@
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="./" aria-label="Loja Pix, início"
+      ><span aria-hidden="true">◆</span> Loja Pix</a
+    >
+    <span class="sandbox">Ambiente de teste</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1>Loja de produtos digitais</h1>
+  <p class="intro">Escolha um produto e gere um Pix simulado para testar o checkout.</p>
+
+  <div class="layout">
+    <section aria-labelledby="catalog-title" [attr.aria-busy]="loading()">
+      <h2 id="catalog-title" #catalogHeading tabindex="-1">Catálogo</h2>
+      @if (loading()) {
+        <p role="status">Carregando produtos…</p>
+      } @else if (catalogError()) {
+        <p class="error" role="alert">Não foi possível carregar o catálogo.</p>
+        <button type="button" (click)="loadProducts()">Tentar novamente</button>
+      } @else {
+        <ul class="catalog">
+          @for (product of products(); track product.id) {
+            <li class="product" [class.selected]="selected()?.id === product.id">
+              <div>
+                <h3>{{ product.name }}</h3>
+                <p>{{ product.description }}</p>
+              </div>
+              <div class="product-action">
+                <strong>{{ price(product.priceCents) }}</strong>
+                <button
+                  type="button"
+                  class="secondary"
+                  [disabled]="sending()"
+                  [attr.aria-label]="'Escolher ' + product.name"
+                  [attr.aria-pressed]="selected()?.id === product.id"
+                  (click)="selectProduct(product)"
+                >
+                  Escolher
+                </button>
+              </div>
+            </li>
+          } @empty {
+            <li>Nenhum produto disponível no momento.</li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="panel" aria-labelledby="checkout-title">
+      <h2 id="checkout-title" #panelHeading tabindex="-1">{{ panelTitle() }}</h2>
+      @if (receipt(); as order) {
+        <p role="status">Pedido {{ order.id }}</p>
+        @if (order.pixCode; as code) {
+          <label for="pix-code">Código Pix de teste</label>
+          <textarea id="pix-code" rows="3" readonly [value]="code"></textarea>
+          <p>Este código é simulado e não pode ser pago.</p>
+        }
+        <button type="button" class="secondary" (click)="returnToCatalog()">
+          Voltar ao catálogo
+        </button>
+      } @else if (selected(); as product) {
+        <div class="summary">
+          <strong>{{ product.name }}</strong><strong>{{ price(product.priceCents) }}</strong>
+        </div>
+        <p>Use dados fictícios. O pagamento é simulado.</p>
+        <form [formGroup]="form" (ngSubmit)="submit()">
+          <fieldset [disabled]="sending()">
+            <legend class="visually-hidden">Dados do pagador</legend>
+            <label for="payer-name">Nome do pagador</label>
+            <input
+              id="payer-name"
+              formControlName="payerName"
+              maxlength="120"
+              required
+              [attr.aria-invalid]="
+                form.controls.payerName.touched && form.controls.payerName.invalid
+              "
+              [attr.aria-describedby]="
+                form.controls.payerName.touched && form.controls.payerName.invalid
+                  ? 'name-error'
+                  : null
+              "
+            />
+            @if (form.controls.payerName.touched && form.controls.payerName.invalid) {
+              <p id="name-error" class="error field-error">
+                Informe o nome do pagador, com até 120 caracteres.
+              </p>
+            }
+            <label for="payer-email">E-mail do pagador</label>
+            <input
+              id="payer-email"
+              type="email"
+              formControlName="payerEmail"
+              maxlength="254"
+              required
+              [attr.aria-invalid]="
+                form.controls.payerEmail.touched && form.controls.payerEmail.invalid
+              "
+              [attr.aria-describedby]="
+                form.controls.payerEmail.touched && form.controls.payerEmail.invalid
+                  ? 'email-error'
+                  : null
+              "
+            />
+            @if (form.controls.payerEmail.touched && form.controls.payerEmail.invalid) {
+              <p id="email-error" class="error field-error">
+                Informe um e-mail válido, com até 254 caracteres.
+              </p>
+            }
+            <button class="submit" type="submit">Gerar Pix de teste</button>
+          </fieldset>
+          @if (sending()) {
+            <p role="status">Gerando Pix…</p>
+          }
+          @if (checkoutError(); as error) {
+            <p class="error" role="alert">{{ error }}</p>
+          }
+        </form>
+      } @else {
+        <p>Escolha um produto do catálogo para começar.</p>
+      }
+    </section>
+  </div>
+</main>

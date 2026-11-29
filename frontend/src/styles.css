@@ -1,0 +1,25 @@
+:root {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: #172a25;
+  background: #f4f6f0;
+  line-height: 1.55;
+  --muted: #4e6258;
+  --primary: #145440;
+  --border: #d2ddd3;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+button,
+input,
+textarea {
+  font: inherit;
+}
+:focus-visible {
+  outline: 3px solid #9a4d20;
+  outline-offset: 3px;
+}

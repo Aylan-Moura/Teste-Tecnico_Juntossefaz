@@ -12,3 +12,4 @@ O desafio exige: ferramentas usadas, etapas, trechos gerados, finalidade e como 
 | T04 | Codex | Implementou validação dos centavos, transições e mapeamento de status | Revisão do candidato pendente | Executou testes de domínio e validou a persistência no PostgreSQL 17.12 |
 | T05 | Codex | Implementou a interface, os adaptadores, a tradução de erros e os testes WireMock | Revisão do candidato pendente | Testou com fixtures da T01, respostas simuladas e PostgreSQL local |
 | T06 | Codex | Implementou catálogo, checkout, idempotência e consulta protegida | Revisão do candidato pendente | Testou a API HTTP com PostgreSQL local e gateway simulado, incluindo concorrência e timeout |
+| T07 | Codex | Implementou o front Angular, o catálogo, o formulário de checkout e os testes | Revisão do candidato pendente | Executou testes, lint, verificação de tipos e build. Conferiu o fluxo no Edge com uma API simulada e o proxy local |

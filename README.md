@@ -2,9 +2,9 @@
 
 Projeto do desafio Full Stack Júnior da Juntos Se Faz. A aplicação oferecerá um catálogo de produtos digitais, checkout Pix e consulta de status do pedido. A integração usa o sandbox Juntos Se Faz, com dados fictícios e sem movimentação de dinheiro.
 
-## Stack planejada
+## Stack
 
-Java 25, Spring Boot 4.2.0 e Maven Wrapper no back-end. PostgreSQL 17 e Flyway cuidam da persistência. O plano prevê Angular e TypeScript no front-end.
+Java 25, Spring Boot 4.2.0 e Maven Wrapper no back-end. PostgreSQL 17 e Flyway cuidam da persistência. O front-end usa Angular 22 e TypeScript 6.
 
 ## Estrutura
 
@@ -54,9 +54,23 @@ No diretório `backend/`, rode `.\mvnw.cmd test` para os testes HTTP e de config
 
 Para rodar a suíte completa com PostgreSQL local, configure `TEST_DB_URL`, `TEST_DB_USER` e `TEST_DB_PASSWORD` com as credenciais de um banco descartável. A suíte cria um esquema isolado por execução, que permanece nesse banco após os testes. Use `./mvnw` no Linux ou macOS.
 
+## Rodar e testar o front-end
+
+Com Node.js 24.15 ou mais recente na linha 24 e o back-end em execução na porta 8080, rode os comandos abaixo a partir da raiz.
+
+```powershell
+Set-Location frontend
+npm ci
+npm start
+```
+
+Abra `http://localhost:4200`, escolha um produto e use nome e e-mail fictícios para gerar um Pix de teste. O servidor de desenvolvimento encaminha `/api` para a porta 8080. O código gerado é visível na confirmação do pedido.
+
+No diretório `frontend/`, use `npm test -- --watch=false` para os testes do checkout, `npm run lint` para o ESLint, `npm run format:check` para a formatação e `npm run build` para o build de produção.
+
 ## Formatação e verificação
 
-O `.editorconfig` padroniza UTF-8, LF, indentação e nova linha final. Antes de commitar, execute `git diff --cached --check` para verificar espaços inválidos nas alterações preparadas. O Checkstyle Java roda no `verify` do Maven. O lint TypeScript será configurado quando o front-end for inicializado.
+O `.editorconfig` padroniza UTF-8, LF, indentação e nova linha final. Antes de commitar, execute `git diff --cached --check` para verificar espaços inválidos nas alterações preparadas. O Checkstyle Java roda no `verify` do Maven.
 
 ## Uso de IA
 
