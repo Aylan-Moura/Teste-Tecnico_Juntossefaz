@@ -6,6 +6,7 @@ Stack: Java (LTS) + Spring Boot, Angular, PostgreSQL, Flyway, Docker Compose, Gi
 Prazo do desafio: 3 dias úteis. Repositório novo e independente (NÃO é fork).
 
 ## Estado atual
+- T15: revisão final registrada com evidências por critério. Deploy opcional e revisão pessoal do candidato seguem pendentes.
 - T14: README de entrega revisado contra o enunciado do desafio, com roteiro de avaliação, configuração, integração e uso de IA.
 - T13: documentação interativa com springdoc-openapi e Swagger UI, disponível na API e pelo Nginx do Compose.
 - T12: Docker Compose com PostgreSQL, API Spring Boot e Angular servido por Nginx. Workflow do GitHub Actions para testes, lint, build, Gitleaks e smoke test da pilha.
@@ -36,7 +37,7 @@ Prazo do desafio: 3 dias úteis. Repositório novo e independente (NÃO é fork)
 - Em backend, use o Maven Wrapper com verify para compilar, rodar Checkstyle e testar a persistência. Use Docker ou as variáveis TEST_DB_* conforme o README.
 
 ## Próxima tarefa
-- T15 conforme o plano. Retomar a T09 se houver confirmação de entrega e contrato de assinatura.
+- Revisão pessoal do candidato e entrega do link do repositório. Retomar a T09 se houver confirmação de entrega e contrato de assinatura.
 
 ## Riscos abertos
 - A auditoria ampliada da T11 identificou componentes vulneráveis embutidos em ferramentas de teste. Os achados estão no [relatório da T11](tasks/T11-seguranca.md).
