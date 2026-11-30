@@ -83,6 +83,10 @@ describe('Checkout Pix', () => {
     const page: HTMLElement = fixture.nativeElement;
     fixture.detectChanges();
     http.expectNone('/api/products');
+    expect(page.querySelector('.brand')?.textContent).toContain('Loja Moura');
+    expect(page.querySelector('.account-entry #account-title')?.textContent).toContain(
+      'Loja Moura',
+    );
     expect(page.querySelector('[role="tablist"]')).toBeNull();
     const field = (id: string) => page.querySelector<HTMLInputElement>(id)!;
     const input = (id: string, value: string) => {

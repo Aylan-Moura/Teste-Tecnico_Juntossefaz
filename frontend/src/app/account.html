@@ -1,6 +1,8 @@
-<section class="panel account" aria-labelledby="account-title">
+<section class="panel account" [class.account-entry]="!email()" aria-labelledby="account-title">
   <div class="account-heading">
-    <h2 id="account-title" tabindex="-1">Minha conta</h2>
+    <h2 id="account-title" tabindex="-1">
+      {{ email() ? 'Minha conta' : 'Bem-vindo à Loja Moura' }}
+    </h2>
     @if (email()) {
       <p>Consulte o histórico de compras da sua conta.</p>
     } @else {
@@ -8,6 +10,9 @@
     }
   </div>
   <div class="account-content">
+    @if (!email() && ready()) {
+      <h3>{{ registering() ? 'Crie sua conta' : 'Entre na sua conta' }}</h3>
+    }
     @if (email(); as signedInEmail) {
       <p>{{ signedInEmail }}</p>
       <div class="account-actions">

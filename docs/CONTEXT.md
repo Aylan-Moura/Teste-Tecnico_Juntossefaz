@@ -6,6 +6,7 @@ Stack: Java (LTS) + Spring Boot, Angular, PostgreSQL, Flyway, Docker Compose, Gi
 Prazo do desafio: 3 dias úteis. Repositório novo e independente (NÃO é fork).
 
 ## Estado atual
+- T18: identidade Loja Moura e imagem de fundo responsiva na tela de login e cadastro.
 - T17: login obrigatório antes do catálogo e carrinho com checkout Pix único para os itens.
 - T16: interface redesenhada com abas responsivas para Catálogo, Checkout Pix e Minha conta.
 - T15: revisão final registrada com evidências por critério. Deploy opcional e revisão pessoal do candidato seguem pendentes.

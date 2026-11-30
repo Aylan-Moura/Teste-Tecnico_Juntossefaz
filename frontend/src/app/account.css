@@ -15,6 +15,46 @@
 .account-heading h2 {
   margin-bottom: 0.3rem;
 }
+.account-entry {
+  min-height: clamp(25rem, 65vh, 38rem);
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.account-entry .account-heading {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-self: stretch;
+  border-radius: 0;
+  padding: clamp(1.4rem, 4vw, 3rem);
+  color: #fff;
+  background:
+    linear-gradient(0deg, #24112ae8, #24112a10 72%),
+    url('../assets/loja-moura-login.webp') 36% center / cover #41273e;
+}
+.account-entry .account-heading h2 {
+  max-width: 13ch;
+  font-size: clamp(2rem, 4vw, 3.4rem);
+  line-height: 1.05;
+}
+.account-entry .account-heading p {
+  max-width: 31ch;
+  margin-top: 0.5rem;
+  color: #f5e9f5;
+}
+.account-entry .account-content {
+  align-self: center;
+  width: min(100%, 34rem);
+  margin-inline: auto;
+  padding: clamp(1.35rem, 4vw, 3rem);
+}
+.account-entry .account-content > h3 {
+  margin: 0 0 1.2rem;
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  letter-spacing: -0.035em;
+}
 .account-content > form fieldset {
   margin-top: 0;
 }
@@ -43,5 +83,9 @@
 @media (max-width: 44rem) {
   .account {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .account-entry .account-heading {
+    min-height: 15rem;
+    background-position: center 56%;
   }
 }

@@ -1,4 +1,4 @@
-# Loja digital com checkout Pix
+# Loja Moura
 
 Loja de produtos digitais criada para o desafio Full Stack Júnior da Juntos Se Faz. O objetivo é demonstrar o fluxo de uma compra, da seleção do produto à confirmação do pagamento, usando dados fictícios e Pix simulado. [Enunciado do desafio](https://github.com/juntosefaz/Testevagajunior)
 
