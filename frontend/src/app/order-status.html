@@ -1,4 +1,4 @@
-<p class="status" role="status">{{ statusLabel() }}</p>
+<p class="status" [attr.data-status]="order().status" role="status">{{ statusLabel() }}</p>
 <p class="reference">Pedido {{ order().id }}</p>
 
 @if (order().status === 'PENDING') {

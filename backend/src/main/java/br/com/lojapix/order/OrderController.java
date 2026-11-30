@@ -16,7 +16,6 @@ import java.net.URI;
 import java.util.Locale;
 import java.util.UUID;
 import org.springframework.http.CacheControl;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,7 +26,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @Tag(name = "Pedidos")
@@ -42,8 +40,9 @@ public class OrderController {
     }
 
     @PostMapping
+    @SecurityRequirement(name = "sessao")
     @Operation(summary = "Criar pedido Pix",
-        description = "O preço vem do catálogo. A mesma chave e os mesmos dados recuperam o pedido existente. Com sessão, envie X-XSRF-TOKEN.")
+        description = "Exige sessão e X-XSRF-TOKEN. Envie productId ou productIds. Os preços vêm do catálogo.")
     @ApiResponse(responseCode = "200", description = "Repetição de uma criação já concluída", useReturnTypeSchema = true)
     @ApiResponse(responseCode = "400", ref = "#/components/responses/BadRequest")
     @ApiResponse(responseCode = "401", ref = "#/components/responses/Unauthorized")
@@ -60,15 +59,10 @@ public class OrderController {
         @Parameter(description = "UUID v4 novo para cada compra. Mantenha a chave privada.",
             schema = @Schema(type = "string", format = "uuid"), example = "6afb7051-3db4-4811-a593-22fe867ab429")
         @RequestHeader(IDEMPOTENCY_KEY) String key,
-        @Parameter(description = "Use true para exigir uma sessão autenticada na criação.")
-        @RequestHeader(name = "X-Account-Checkout", defaultValue = "false") boolean accountCheckout,
         @Valid @RequestBody CreateOrderRequest request,
         @Parameter(hidden = true) @AuthenticationPrincipal AccountIdentity account
     ) {
-        if (accountCheckout && account == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Entre novamente para criar um pedido na conta.");
-        }
-        var result = orders.create(key, request, ownerId(account));
+        var result = orders.create(key, request, account.id());
         var response = result.created()
             ? ResponseEntity.created(URI.create("/api/orders/" + result.order().id()))
             : ResponseEntity.ok();

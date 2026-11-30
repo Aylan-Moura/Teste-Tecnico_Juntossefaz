@@ -10,7 +10,9 @@ import br.com.lojapix.product.ProductRepository;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Comparator;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
@@ -54,9 +56,11 @@ public class OrderService {
         }
         String normalized = key.toLowerCase(Locale.ROOT);
         String storedKey = digest(normalized);
-        String fingerprint = digest(String.join("\u0000", normalized, request.productId().toString(),
+        var productIds = checkoutProducts(request);
+        var productKey = productIds.size() == 1 ? productIds.getFirst().toString() : productIds.toString();
+        String fingerprint = digest(String.join("\u0000", normalized, productKey,
             request.payerEmail().strip(), request.payerName().strip()));
-        var attempt = reserve(storedKey, fingerprint, request.productId(), ownerId);
+        var attempt = reserve(storedKey, fingerprint, productIds, ownerId);
 
         if (attempt.replay() != null) {
             return new Creation(attempt.replay(), false);
@@ -134,16 +138,31 @@ public class OrderService {
         });
     }
 
-    private Attempt reserve(String storedKey, String fingerprint, Long productId, UUID ownerId) {
+    private static List<Long> checkoutProducts(CreateOrderRequest request) {
+        if (request.productIds() == null && request.productId() != null) {
+            return List.of(request.productId());
+        }
+        if (request.productIds() == null || request.productId() != null
+            || request.productIds().stream().distinct().count() != request.productIds().size()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe os produtos do carrinho sem repetir itens.");
+        }
+        return request.productIds().stream().sorted().toList();
+    }
+
+    private Attempt reserve(String storedKey, String fingerprint, List<Long> productIds, UUID ownerId) {
         try {
             return transaction.execute(status -> {
                 var existing = payments.findByIdempotencyKey(storedKey);
                 if (existing.isPresent()) {
                     return replay(existing.get(), fingerprint, ownerId);
                 }
-                var product = products.findById(productId).filter(item -> item.isActive()).orElseThrow(() ->
-                    new ResponseStatusException(HttpStatus.NOT_FOUND, "Produto indisponível."));
-                var order = orders.save(new Order(product, ownerId));
+                var catalog = products.findAllById(productIds).stream()
+                    .filter(item -> item.isActive())
+                    .sorted(Comparator.comparing(item -> item.getId())).toList();
+                if (catalog.size() != productIds.size()) {
+                    throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Produto indisponível.");
+                }
+                var order = orders.save(new Order(catalog, ownerId));
                 var payment = payments.saveAndFlush(new Payment(order, storedKey, fingerprint));
                 return new Attempt(order.getId(), payment.getId(), payment.getAmountCents(), null);
             });

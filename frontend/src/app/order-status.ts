@@ -17,6 +17,7 @@ export interface OrderReceipt {
   status: keyof typeof statusLabels;
   pixCode: string | null;
   simulationEnabled: boolean;
+  amountCents?: number;
 }
 
 const actions = [

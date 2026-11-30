@@ -7,7 +7,8 @@ import java.util.UUID;
 
 public record OrderHistory(List<Entry> orders, boolean hasNext) {
     public record Entry(
-        UUID id, String productName, long amountCents, String currency, PaymentStatus status, Instant createdAt
+        UUID id, String productName, long amountCents, String currency, PaymentStatus status, Instant createdAt,
+        int itemCount
     ) {
     }
 }

@@ -1,4 +1,4 @@
-# Loja digital com checkout Pix
+# Loja Moura
 
 Loja de produtos digitais criada para o desafio Full Stack Júnior da Juntos Se Faz. O objetivo é demonstrar o fluxo de uma compra, da seleção do produto à confirmação do pagamento, usando dados fictícios e Pix simulado. [Enunciado do desafio](https://github.com/juntosefaz/Testevagajunior)
 
@@ -7,7 +7,7 @@ Loja de produtos digitais criada para o desafio Full Stack Júnior da Juntos Se 
 - Catálogo responsivo e checkout Pix com validação dos dados, feedback de carregamento e mensagens de erro.
 - Exibição do código Pix simulado e atualização do status a cada três segundos enquanto o pedido estiver pendente.
 - Painel de sandbox para aprovar, recusar, cancelar ou expirar pagamentos pendentes.
-- Compra como visitante ou com conta. Usuários autenticados podem consultar seu histórico paginado.
+- Cadastro e login antes do acesso ao catálogo. Carrinho com vários produtos, um Pix por pedido e histórico paginado.
 - API com documentação interativa no Swagger UI.
 
 ## Tecnologias
@@ -31,10 +31,11 @@ Abra [a loja em localhost:8080](http://localhost:8080) e confira [a saúde da AP
 
 ### Experimentar o fluxo
 
-1. Abra a loja, escolha um produto e preencha o checkout com nome e e-mail fictícios.
-2. Gere o Pix de teste. O pedido aparece como pendente quando o sandbox retorna `pending`.
-3. Use **Aprovar** no painel de simulação para conferir a atualização para pago. O `.env.example` habilita o painel. Para experimentar outro desfecho, faça uma nova compra.
-4. Abra **Minha conta**, cadastre-se, entre e crie outro pedido para conferir o histórico da conta.
+1. Abra a loja e entre com sua conta. Se ainda não tiver uma, crie-a com dados fictícios e depois entre.
+2. Adicione produtos no **Catálogo**. Abra o **Carrinho** para remover itens ou seguir para o checkout.
+3. Preencha o checkout com dados fictícios e gere um Pix de teste para todos os itens.
+4. Use **Simular aprovação** para conferir a atualização para pago. O `.env.example` habilita a simulação.
+5. Abra **Minha conta** e consulte o histórico.
 
 ## Variáveis de ambiente
 
@@ -79,22 +80,22 @@ Na inicialização, o Flyway cria as tabelas e carrega três produtos de exemplo
 
 ## API de checkout
 
-- `GET /api/products` lista os produtos ativos e seus preços em centavos.
-- `POST /api/orders` recebe `productId`, `payerName`, `payerEmail` e `method` igual a `pix`. Envie `Idempotency-Key` com um UUID v4 aleatório e use dados fictícios. O preço vem do catálogo.
-- `GET /api/orders/{id}` retorna os dados do pedido a partir do PostgreSQL. Em compras anônimas, envie a mesma chave usada na criação e mantenha-a privada.
+- `GET /api/products` exige sessão e lista os produtos ativos e seus preços em centavos.
+- `POST /api/orders` exige sessão e CSRF. Envie `productIds` com até 20 IDs distintos, ou `productId` para um item, junto de `payerName`, `payerEmail` e `method` igual a `pix`. Use um UUID v4 aleatório em `Idempotency-Key`. A API calcula o total pelo catálogo e salva os preços dos itens no pedido.
+- `GET /api/orders/{id}` devolve o pedido à conta dona. Para pedidos anônimos anteriores à mudança, use a chave original sem uma sessão ativa.
 - `POST /api/orders/{id}/simulate` recebe `action` com um dos valores `approve`, `decline`, `cancel` ou `expire`. Envie a chave original. A API devolve o pedido atualizado em caso de sucesso, `404` se a simulação estiver desabilitada e `409` se o pagamento estiver em um estado incompatível.
 
 A criação retorna `201` e a repetição concluída retorna `200` com a representação atual do mesmo pedido. A chave usada com outros dados ou com um processamento ainda em andamento retorna `409`. Uma falha registrada do gateway é devolvida novamente para a mesma chave. O código Pix retornado é simulado.
 
 ## Conta e histórico
 
-Em **Minha conta**, cadastre um e-mail fictício e uma senha de teste com pelo menos 12 caracteres e até 72 bytes. Entre e crie um pedido para vê-lo no histórico. Os pedidos são vinculados à sessão no momento da criação. Compras anônimas continuam disponíveis pela chave original do checkout.
+Em **Minha conta**, cadastre um e-mail fictício e uma senha de teste com pelo menos 12 caracteres e até 72 bytes. Entre e crie um pedido para vê-lo no histórico. Os novos pedidos são vinculados à conta autenticada.
 
 - `GET /api/auth/session` informa o e-mail da sessão ou `null` e disponibiliza o cookie `XSRF-TOKEN`.
 - `POST /api/auth/register` e `POST /api/auth/login` recebem `email` e `password`. O cadastro responde `201`. O login responde `200` e inicia a sessão.
 - `POST /api/auth/logout` invalida a sessão e responde `204`.
 - `GET /api/orders?page=0` exige sessão e retorna até 20 transações da conta, da mais recente para a mais antiga. Use `hasNext` para consultar a próxima página.
-- `GET /api/orders/{id}` consulta pedidos autenticados pela sessão do dono. Para simular um desfecho, mantenha também a chave original. Envie `X-Account-Checkout: true` para exigir uma sessão ativa ao criar um pedido.
+- `GET /api/orders/{id}` consulta pedidos autenticados pela sessão do dono. Para simular um desfecho, mantenha também a chave original.
 
 O navegador usa o cookie de sessão `HttpOnly` e envia o valor de `XSRF-TOKEN` no cabeçalho `X-XSRF-TOKEN` nas requisições de escrita autenticadas e nos endpoints de conta. Sirva o front-end e a API na mesma origem para usar essa integração. O proxy Angular faz isso no ambiente local.
 
@@ -120,7 +121,7 @@ npm ci
 npm start
 ```
 
-Abra `http://localhost:4200`, escolha um produto e use nome e e-mail fictícios para gerar um Pix de teste. O servidor de desenvolvimento encaminha `/api` para a porta 8080. A confirmação exibe o código Pix e atualiza o status automaticamente a cada três segundos enquanto o pedido estiver pendente.
+Abra `http://localhost:4200`, entre na sua conta e adicione produtos ao carrinho. O servidor de desenvolvimento encaminha `/api` para a porta 8080. A confirmação exibe o código Pix e atualiza o status automaticamente a cada três segundos enquanto o pedido estiver pendente.
 
 Para testar os quatro desfechos pelo painel, inicie o back-end com `SIMULATION_ENABLED=true` e use a URL padrão do sandbox. A simulação é desativada por padrão e o painel fica visível somente em pedidos pendentes quando a API indica que o recurso está disponível.
 

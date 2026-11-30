@@ -1,11 +1,14 @@
 :root {
   font-family: 'Segoe UI', system-ui, sans-serif;
-  color: #172a25;
-  background: #f4f6f0;
+  color: #231a32;
+  background: #f7f5fa;
   line-height: 1.55;
-  --muted: #4e6258;
-  --primary: #145440;
-  --border: #d2ddd3;
+  --ink: #231a32;
+  --muted: #655b72;
+  --primary: #5a35a4;
+  --surface: #fff;
+  --border: #e2dce9;
+  --input-border: #a79bb4;
 }
 
 * {
@@ -20,7 +23,7 @@ textarea {
   font: inherit;
 }
 :focus-visible {
-  outline: 3px solid #9a4d20;
+  outline: 3px solid #a94b2b;
   outline-offset: 3px;
 }
 
@@ -30,7 +33,8 @@ p {
   margin: 0;
 }
 h2 {
-  font-size: 1.3rem;
+  font-size: 1.45rem;
+  letter-spacing: -0.04em;
   margin-bottom: 1rem;
 }
 h3 {
@@ -48,10 +52,11 @@ p {
 }
 .product,
 .panel {
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 1rem;
-  padding: 1.2rem;
+  border-radius: 1.05rem;
+  padding: clamp(0.85rem, 2vw, 1.2rem);
+  box-shadow: 0 4px 14px #25133b08;
 }
 .product p {
   font-size: 0.9rem;
@@ -70,16 +75,19 @@ label {
 input,
 textarea {
   width: 100%;
-  border-radius: 0.5rem;
-  padding: 0.55rem 0.65rem;
-  border: 1px solid #84978a;
+  border-radius: 0.65rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--input-border);
   color: inherit;
   background: #fff;
+}
+input[aria-invalid='true'] {
+  border-color: #962c24;
 }
 button {
   min-height: 2.75rem;
   border: 1px solid var(--primary);
-  border-radius: 0.5rem;
+  border-radius: 0.65rem;
   color: #fff;
   background: var(--primary);
   padding: 0.45rem 0.9rem;
@@ -87,7 +95,7 @@ button {
   font-weight: 650;
 }
 button:hover:not(:disabled) {
-  box-shadow: inset 0 0 0 2px currentColor;
+  box-shadow: inset 0 0 0 1px currentColor;
 }
 button:disabled {
   opacity: 0.55;
@@ -95,7 +103,7 @@ button:disabled {
 }
 button.secondary {
   color: var(--primary);
-  background: #fff;
+  background: #f8f3ff;
 }
 .error {
   color: #962c24;
@@ -118,4 +126,27 @@ button.secondary {
   justify-content: space-between;
   gap: 0.5rem 1rem;
   align-items: center;
+}
+.brand-mark {
+  position: relative;
+  display: inline-grid;
+  width: 1.85rem;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 0.55rem;
+  background: var(--primary);
+  flex: none;
+}
+.brand-mark::before,
+.brand-mark::after {
+  position: absolute;
+  width: 48%;
+  height: 26%;
+  border-radius: 0.2rem;
+  background: #fff;
+  transform: rotate(45deg);
+  content: '';
+}
+.brand-mark::after {
+  transform: rotate(-45deg);
 }
