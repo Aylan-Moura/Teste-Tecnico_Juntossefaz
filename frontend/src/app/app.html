@@ -1,20 +1,21 @@
 <header class="topbar">
   <div class="wrap topbar-inner">
-    <a class="brand" href="./" aria-label="Loja Pix, início"
-      ><span aria-hidden="true">◆</span> Loja Pix</a
-    >
-    <span class="sandbox">Ambiente de teste</span>
-    <a class="account-link" href="#account-title">Minha conta</a>
+    <a class="brand" href="./" aria-label="Loja Pix, início">
+      <span class="brand-mark" aria-hidden="true"></span> Loja Pix
+    </a>
+    <nav class="navigation" aria-label="Navegação principal">
+      <a class="catalog-link" href="#catalog-title">Catálogo</a>
+      <a class="account-link" href="#account-title">Minha conta</a>
+    </nav>
   </div>
 </header>
 
 <main class="wrap">
-  <h1>Loja de produtos digitais</h1>
-  <p class="intro">Escolha um produto e gere um Pix simulado para testar o checkout.</p>
+  <app-store-intro />
 
   <div class="layout">
     <section aria-labelledby="catalog-title" [attr.aria-busy]="loading()">
-      <h2 id="catalog-title" #catalogHeading tabindex="-1">Catálogo</h2>
+      <h2 class="section-title" id="catalog-title" #catalogHeading tabindex="-1">Catálogo</h2>
       @if (loading()) {
         <p role="status">Carregando produtos…</p>
       } @else if (catalogError()) {
@@ -24,9 +25,12 @@
         <ul class="catalog">
           @for (product of products(); track product.id) {
             <li class="product" [class.selected]="selected()?.id === product.id">
-              <div>
-                <h3>{{ product.name }}</h3>
-                <p>{{ product.description }}</p>
+              <div class="product-info">
+                <span class="product-icon" aria-hidden="true"><span></span></span>
+                <div class="product-copy">
+                  <h3>{{ product.name }}</h3>
+                  <p>{{ product.description }}</p>
+                </div>
               </div>
               <div class="product-action">
                 <strong>{{ price(product.priceCents) }}</strong>
@@ -34,11 +38,13 @@
                   type="button"
                   class="secondary"
                   [disabled]="sending()"
-                  [attr.aria-label]="'Escolher ' + product.name"
+                  [attr.aria-label]="
+                    (selected()?.id === product.id ? 'Selecionado: ' : 'Escolher ') + product.name
+                  "
                   [attr.aria-pressed]="selected()?.id === product.id"
                   (click)="selectProduct(product)"
                 >
-                  Escolher
+                  {{ selected()?.id === product.id ? 'Selecionado' : 'Escolher' }}
                 </button>
               </div>
             </li>
@@ -49,8 +55,11 @@
       }
     </section>
 
-    <section class="panel" aria-labelledby="checkout-title">
-      <h2 id="checkout-title" #panelHeading tabindex="-1">{{ panelTitle() }}</h2>
+    <section class="panel checkout" aria-labelledby="checkout-title">
+      <div class="checkout-heading">
+        <span class="checkout-icon" aria-hidden="true"><span class="brand-mark"></span></span>
+        <h2 id="checkout-title" #panelHeading tabindex="-1">{{ panelTitle() }}</h2>
+      </div>
       @if (receipt(); as checkout) {
         <app-order-status [initialOrder]="checkout.order" [checkoutKey]="checkout.key" />
         <button type="button" class="secondary" (click)="returnToCatalog()">
@@ -58,7 +67,10 @@
         </button>
       } @else if (selected(); as product) {
         <div class="summary">
-          <strong>{{ product.name }}</strong><strong>{{ price(product.priceCents) }}</strong>
+          <div>
+            <span>Total do pedido</span><strong>{{ product.name }}</strong>
+          </div>
+          <strong>{{ price(product.priceCents) }}</strong>
         </div>
         <p>Use dados fictícios. O pagamento é simulado.</p>
         <form [formGroup]="form" (ngSubmit)="submit()">
@@ -115,7 +127,7 @@
           }
         </form>
       } @else {
-        <p>Escolha um produto do catálogo para começar.</p>
+        <p>Escolha um produto do catálogo para começar. O checkout gera um Pix simulado.</p>
       }
     </section>
   </div>

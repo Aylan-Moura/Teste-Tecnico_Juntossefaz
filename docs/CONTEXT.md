@@ -6,6 +6,7 @@ Stack: Java (LTS) + Spring Boot, Angular, PostgreSQL, Flyway, Docker Compose, Gi
 Prazo do desafio: 3 dias úteis. Repositório novo e independente (NÃO é fork).
 
 ## Estado atual
+- T16: interface do catálogo, checkout, status e área da conta redesenhada com hierarquia visual e layout responsivo.
 - T15: revisão final registrada com evidências por critério. Deploy opcional e revisão pessoal do candidato seguem pendentes.
 - T14: README de entrega revisado contra o enunciado do desafio, com roteiro de avaliação, configuração, integração e uso de IA.
 - T13: documentação interativa com springdoc-openapi e Swagger UI, disponível na API e pelo Nginx do Compose.

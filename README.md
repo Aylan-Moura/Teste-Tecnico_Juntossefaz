@@ -33,7 +33,7 @@ Abra [a loja em localhost:8080](http://localhost:8080) e confira [a saúde da AP
 
 1. Abra a loja, escolha um produto e preencha o checkout com nome e e-mail fictícios.
 2. Gere o Pix de teste. O pedido aparece como pendente quando o sandbox retorna `pending`.
-3. Use **Aprovar** no painel de simulação para conferir a atualização para pago. O `.env.example` habilita o painel. Para experimentar outro desfecho, faça uma nova compra.
+3. Use **Simular aprovação** no painel para conferir a atualização para pago. O `.env.example` habilita o painel. Para experimentar outro desfecho, faça uma nova compra.
 4. Abra **Minha conta**, cadastre-se, entre e crie outro pedido para conferir o histórico da conta.
 
 ## Variáveis de ambiente

@@ -1,6 +1,26 @@
 :host {
   display: block;
-  margin-top: 1.5rem;
+  margin-top: 1.75rem;
+}
+.account {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  gap: 1.15rem 2rem;
+}
+.account-heading {
+  align-self: start;
+  border-radius: 0.8rem;
+  background: #f3edfa;
+  padding: 1rem;
+}
+.account-heading h2 {
+  margin-bottom: 0.3rem;
+}
+.account-content > form fieldset {
+  margin-top: 0;
+}
+.account-content > form label:first-of-type {
+  margin-top: 0;
 }
 .account form {
   max-width: 26rem;
@@ -20,4 +40,9 @@
   flex-wrap: wrap;
   gap: 0.6rem;
   margin-block: 0.75rem;
+}
+@media (max-width: 44rem) {
+  .account {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

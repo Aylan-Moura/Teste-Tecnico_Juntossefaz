@@ -1,102 +1,107 @@
 <section class="panel account" aria-labelledby="account-title">
-  <h2 id="account-title" tabindex="-1">Minha conta</h2>
-  @if (email(); as signedInEmail) {
-    <p>{{ signedInEmail }}</p>
-    <div class="account-actions">
-      <button type="button" (click)="loadHistory(0)" [disabled]="loadingHistory() || busy()">
-        Ver histórico
-      </button>
-      <button
-        type="button"
-        class="secondary"
-        (click)="logout()"
-        [disabled]="busy() || locked() || loadingHistory()"
-      >
-        Sair
-      </button>
-    </div>
-    @if (loadingHistory()) {
-      <p role="status">Carregando histórico…</p>
+  <div class="account-heading">
+    <h2 id="account-title" tabindex="-1">Minha conta</h2>
+    <p>Entre para acompanhar seus pedidos e consultar o histórico de compras.</p>
+  </div>
+  <div class="account-content">
+    @if (email(); as signedInEmail) {
+      <p>{{ signedInEmail }}</p>
+      <div class="account-actions">
+        <button type="button" (click)="loadHistory(0)" [disabled]="loadingHistory() || busy()">
+          Ver histórico
+        </button>
+        <button
+          type="button"
+          class="secondary"
+          (click)="logout()"
+          [disabled]="busy() || locked() || loadingHistory()"
+        >
+          Sair
+        </button>
+      </div>
+      @if (loadingHistory()) {
+        <p role="status">Carregando histórico…</p>
+      }
+      @if (historyError(); as message) {
+        <p class="error" role="alert">{{ message }}</p>
+      }
+      @if (history(); as result) {
+        <h3>Histórico de transações</h3>
+        <ul class="catalog">
+          @for (order of result.orders; track order.id) {
+            <li class="product">
+              <div>
+                <h4>{{ order.productName }}</h4>
+                <p>{{ labels[order.status] }} · {{ order.createdAt | date: 'short' }}</p>
+              </div>
+              <strong>{{ order.amountCents / 100 | currency: order.currency }}</strong>
+            </li>
+          } @empty {
+            <li>Nenhuma transação nesta conta.</li>
+          }
+        </ul>
+        @if (page() > 0 || result.hasNext) {
+          <nav class="account-actions" aria-label="Páginas do histórico">
+            <button
+              type="button"
+              class="secondary"
+              (click)="loadHistory(page() - 1)"
+              [disabled]="page() === 0 || loadingHistory() || busy()"
+            >
+              Anterior
+            </button>
+            <button
+              type="button"
+              class="secondary"
+              (click)="loadHistory(page() + 1)"
+              [disabled]="!result.hasNext || loadingHistory() || busy()"
+            >
+              Próxima
+            </button>
+          </nav>
+        }
+      }
+    } @else if (ready()) {
+      <form [formGroup]="form" (ngSubmit)="submit()">
+        <fieldset [disabled]="busy() || locked()">
+          <legend class="visually-hidden">{{ registering() ? 'Cadastro' : 'Login' }}</legend>
+          <label for="account-email">E-mail da conta</label>
+          <input
+            id="account-email"
+            type="email"
+            formControlName="email"
+            autocomplete="username"
+            maxlength="254"
+            required
+          />
+          <label for="account-password">Senha</label>
+          <input
+            id="account-password"
+            type="password"
+            formControlName="password"
+            [attr.autocomplete]="registering() ? 'new-password' : 'current-password'"
+            minlength="12"
+            maxlength="72"
+            required
+          />
+          <div class="account-actions">
+            <button type="submit">{{ registering() ? 'Cadastrar' : 'Entrar' }}</button>
+            <button type="button" class="secondary" (click)="switchMode()">
+              {{ registering() ? 'Voltar para login' : 'Criar conta' }}
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    } @else if (error()) {
+      <button type="button" class="secondary" (click)="refreshSession()">Tentar novamente</button>
+    } @else {
+      <p role="status">Consultando sessão…</p>
     }
-    @if (historyError(); as message) {
+    @if (notice(); as message) {
+      <p role="status">{{ message }}</p>
+    }
+    @if (error(); as message) {
       <p class="error" role="alert">{{ message }}</p>
     }
-    @if (history(); as result) {
-      <h3>Histórico de transações</h3>
-      <ul class="catalog">
-        @for (order of result.orders; track order.id) {
-          <li class="product">
-            <div>
-              <h4>{{ order.productName }}</h4>
-              <p>{{ labels[order.status] }} · {{ order.createdAt | date: 'short' }}</p>
-            </div>
-            <strong>{{ order.amountCents / 100 | currency: order.currency }}</strong>
-          </li>
-        } @empty {
-          <li>Nenhuma transação nesta conta.</li>
-        }
-      </ul>
-      @if (page() > 0 || result.hasNext) {
-        <nav class="account-actions" aria-label="Páginas do histórico">
-          <button
-            type="button"
-            class="secondary"
-            (click)="loadHistory(page() - 1)"
-            [disabled]="page() === 0 || loadingHistory() || busy()"
-          >
-            Anterior
-          </button>
-          <button
-            type="button"
-            class="secondary"
-            (click)="loadHistory(page() + 1)"
-            [disabled]="!result.hasNext || loadingHistory() || busy()"
-          >
-            Próxima
-          </button>
-        </nav>
-      }
-    }
-  } @else if (ready()) {
-    <form [formGroup]="form" (ngSubmit)="submit()">
-      <fieldset [disabled]="busy() || locked()">
-        <legend class="visually-hidden">{{ registering() ? 'Cadastro' : 'Login' }}</legend>
-        <label for="account-email">E-mail da conta</label>
-        <input
-          id="account-email"
-          type="email"
-          formControlName="email"
-          autocomplete="username"
-          maxlength="254"
-          required
-        />
-        <label for="account-password">Senha</label>
-        <input
-          id="account-password"
-          type="password"
-          formControlName="password"
-          [attr.autocomplete]="registering() ? 'new-password' : 'current-password'"
-          minlength="12"
-          maxlength="72"
-          required
-        />
-        <div class="account-actions">
-          <button type="submit">{{ registering() ? 'Cadastrar' : 'Entrar' }}</button>
-          <button type="button" class="secondary" (click)="switchMode()">
-            {{ registering() ? 'Voltar para login' : 'Criar conta' }}
-          </button>
-        </div>
-      </fieldset>
-    </form>
-  } @else if (error()) {
-    <button type="button" class="secondary" (click)="refreshSession()">Tentar novamente</button>
-  } @else {
-    <p role="status">Consultando sessão…</p>
-  }
-  @if (notice(); as message) {
-    <p role="status">{{ message }}</p>
-  }
-  @if (error(); as message) {
-    <p class="error" role="alert">{{ message }}</p>
-  }
+  </div>
 </section>

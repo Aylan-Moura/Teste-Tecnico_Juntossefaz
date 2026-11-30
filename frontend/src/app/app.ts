@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { Account } from './account';
 import { OrderReceipt, OrderStatus } from './order-status';
+import { StoreIntro } from './store-intro';
 
 interface Product {
   id: number;
@@ -22,7 +23,7 @@ interface CheckoutRequest {
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 @Component({
-  imports: [ReactiveFormsModule, OrderStatus, Account],
+  imports: [ReactiveFormsModule, OrderStatus, Account, StoreIntro],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',

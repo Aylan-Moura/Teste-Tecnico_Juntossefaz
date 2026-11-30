@@ -49,6 +49,24 @@ describe('Checkout Pix', () => {
     expect(fixture.nativeElement.textContent).toContain('Nenhum produto disponível');
   });
 
+  it('identifica a escolha no catálogo e mostra o total no checkout', () => {
+    const fixture = open();
+    const page: HTMLElement = fixture.nativeElement;
+    http.expectOne('/api/products').flush([product]);
+    fixture.detectChanges();
+    expect(page.querySelector('.checkout')?.textContent).toContain('Escolha um produto');
+
+    const choice = page.querySelector<HTMLButtonElement>('[aria-pressed="false"]')!;
+    choice.click();
+    fixture.detectChanges();
+
+    expect(choice.getAttribute('aria-pressed')).toBe('true');
+    expect(choice.textContent).toContain('Selecionado');
+    expect(page.querySelector('.summary')?.textContent).toContain('Total do pedido');
+    expect(page.querySelector('.summary')?.textContent).toContain('39,90');
+    expect(document.activeElement?.id).toBe('checkout-title');
+  });
+
   it('valida nome e e-mail antes de enviar', () => {
     const fixture = open();
     const app = fixture.componentInstance;

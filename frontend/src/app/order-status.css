@@ -7,9 +7,32 @@ p {
   color: var(--muted);
 }
 .status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 2rem;
+  padding: 0.32rem 0.7rem;
   font-weight: 750;
-  color: var(--primary);
-  font-size: 1.1rem;
+  color: #67431f;
+  background: #f9ecd5;
+  font-size: 0.88rem;
+}
+.status::before {
+  width: 0.42rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+  content: '';
+}
+.status[data-status='PAID'] {
+  color: #1e6147;
+  background: #dff4e9;
+}
+.status[data-status='FAILED'],
+.status[data-status='CANCELED'],
+.status[data-status='EXPIRED'] {
+  color: #842f3c;
+  background: #fae8ea;
 }
 .reference {
   overflow-wrap: anywhere;
@@ -26,7 +49,7 @@ textarea {
   width: 100%;
   resize: vertical;
   padding: 0.55rem 0.65rem;
-  border: 1px solid #84978a;
+  border: 1px solid var(--input-border);
   border-radius: 0.5rem;
   margin: 0.25rem 0;
 }
@@ -48,7 +71,7 @@ button {
   cursor: pointer;
 }
 button:hover:not(:disabled) {
-  background: #edf7ee;
+  background: #f3edfa;
 }
 button:disabled {
   opacity: 0.55;
