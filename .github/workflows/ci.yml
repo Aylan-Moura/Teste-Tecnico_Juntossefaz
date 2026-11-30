@@ -65,7 +65,18 @@ jobs:
           curl --fail --silent --show-error http://127.0.0.1:8080/ | grep '<app-root'
           curl --fail --silent --show-error http://127.0.0.1:8080/actuator/health |
             jq -e '.status == "UP"'
-          curl --fail --silent --show-error http://127.0.0.1:8080/api/products |
+          base=http://127.0.0.1:8080
+          jar=$(mktemp)
+          trap 'rm -f "$jar"' EXIT
+          credentials='{"email":"ci@example.test","password":"senha-ficticia-ci"}'
+          curl --fail --silent --show-error -c "$jar" "$base/api/auth/session"
+          csrf=$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$jar")
+          for action in register login; do
+            curl --fail --silent --show-error -b "$jar" -c "$jar" \
+              -H "X-XSRF-TOKEN: $csrf" -H 'Content-Type: application/json' \
+              --data "$credentials" "$base/api/auth/$action"
+          done
+          curl --fail --silent --show-error -b "$jar" "$base/api/products" |
             jq -e 'type == "array" and length == 3'
       - name: Conferir o Swagger UI e o contrato OpenAPI pelo Nginx
         run: |

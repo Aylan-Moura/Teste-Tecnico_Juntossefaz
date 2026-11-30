@@ -2,7 +2,9 @@ package br.com.lojapix.order;
 
 import br.com.lojapix.payment.PaymentStatus;
 import br.com.lojapix.product.Product;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -12,8 +14,11 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -28,6 +33,11 @@ public class Order {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
+
+    @ElementCollection
+    @CollectionTable(name = "order_items", joinColumns = @JoinColumn(name = "order_id"))
+    @OrderBy("productId")
+    private List<OrderItem> items = new ArrayList<>();
 
     @Column(updatable = false)
     private UUID ownerId;
@@ -58,13 +68,19 @@ public class Order {
     }
 
     Order(Product product, UUID ownerId) {
-        this.product = product;
+        this(List.of(product), ownerId);
+    }
+
+    Order(List<Product> products, UUID ownerId) {
+        this.product = products.getFirst();
         this.ownerId = ownerId;
-        long catalogPriceCents = product.getPriceCents();
-        if (catalogPriceCents <= 0) {
-            throw new IllegalArgumentException("O preço deve ser positivo e expresso em centavos.");
+        for (var item : products) {
+            if (item.getPriceCents() <= 0) {
+                throw new IllegalArgumentException("O preço deve ser positivo e expresso em centavos.");
+            }
+            items.add(OrderItem.from(item));
+            amountCents = Math.addExact(amountCents, item.getPriceCents());
         }
-        this.amountCents = catalogPriceCents;
         this.currency = "BRL";
         this.status = PaymentStatus.PENDING;
     }
@@ -79,6 +95,10 @@ public class Order {
 
     public Long getProductId() {
         return product.getId();
+    }
+
+    List<OrderItem> getItems() {
+        return items;
     }
 
     public String getCurrency() {

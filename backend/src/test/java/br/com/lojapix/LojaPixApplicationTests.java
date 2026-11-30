@@ -147,7 +147,7 @@ class LojaPixApplicationTests {
                     .header("X-Forwarded-For", "192.0.2." + requestNumber)
                     .POST(HttpRequest.BodyPublishers.noBody()).build();
                 var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-                assertThat(response.statusCode()).isEqualTo(requestNumber < 30 ? 200 : 429);
+                assertThat(response.statusCode()).isEqualTo(requestNumber < 30 ? 401 : 429);
                 if (response.statusCode() == 429) {
                     assertThat(response.headers().firstValue("Retry-After").orElseThrow()).matches("[1-9][0-9]?");
                     assertThat(response.headers().firstValue("Content-Type").orElseThrow())

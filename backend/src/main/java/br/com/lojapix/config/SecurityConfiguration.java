@@ -87,11 +87,12 @@ public class SecurityConfiguration {
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
                 .ignoringRequestMatchers(request -> checkoutRoutes.matches(request)
                     && SecurityContextHolder.getContext().getAuthentication() == null))
-            .authorizeHttpRequests(routes -> routes.requestMatchers(HttpMethod.GET, "/api/orders").authenticated()
+            .authorizeHttpRequests(routes -> routes.requestMatchers(HttpMethod.GET, "/api/orders", "/api/products").authenticated()
+                .requestMatchers(HttpMethod.POST, "/api/orders").authenticated()
                 .anyRequest().permitAll())
             .exceptionHandling(exceptions -> exceptions
                 .authenticationEntryPoint((request, response, failure) ->
-                    resolve(errors, request, response, HttpStatus.UNAUTHORIZED, "Entre para consultar suas transações."))
+                    resolve(errors, request, response, HttpStatus.UNAUTHORIZED, "Entre na sua conta para continuar."))
                 .accessDeniedHandler((request, response, failure) ->
                     resolve(errors, request, response, HttpStatus.FORBIDDEN, "Solicitação não autorizada.")))
             .logout(logout -> logout

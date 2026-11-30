@@ -14,6 +14,7 @@ interface HistoryPage {
   orders: {
     id: string;
     productName: string;
+    itemCount?: number;
     amountCents: number;
     currency: string;
     status: OrderReceipt['status'];
@@ -107,7 +108,7 @@ export class Account {
           this.form.controls.password.reset();
           if (registering) {
             this.registering.set(false);
-            this.notice.set('Conta criada. Entre para ver seu histórico.');
+            this.notice.set('Conta criada. Entre para ver o catálogo e fazer compras.');
             return;
           }
           this.email.set(email);

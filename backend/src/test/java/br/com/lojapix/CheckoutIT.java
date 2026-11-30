@@ -37,7 +37,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "gateway.token=checkout-test", "gateway.simulation-enabled=true",
-    "gateway.base-url=https://www.juntosefaz.com.br/gateway/api/v1", "app.rate-limit.checkout=100"
+    "gateway.base-url=https://www.juntosefaz.com.br/gateway/api/v1", "app.rate-limit.checkout=100", "app.rate-limit.account=100"
 })
 class CheckoutIT {
     private static final PostgresTestDatabase DATABASE = new PostgresTestDatabase();
@@ -48,6 +48,8 @@ class CheckoutIT {
 
     @LocalServerPort
     private int port;
+
+    private CookieManager checkoutCookies;
 
     @MockitoBean
     private PaymentGateway gateway;
@@ -68,7 +70,7 @@ class CheckoutIT {
             new FakePaymentGateway().createPayment(call.getArgument(0), call.getArgument(1)));
 
         String key = key();
-        try (var client = HttpClient.newHttpClient()) {
+        try (var client = authenticatedClient()) {
             var catalog = send(client, request("/api/products", null).GET().build());
             assertThat(catalog.statusCode()).isEqualTo(200);
             var products = JSON.readTree(catalog.body());
@@ -88,8 +90,8 @@ class CheckoutIT {
             var loaded = send(client, request("/api/orders/" + id, key).GET().build());
             assertThat(loaded.statusCode()).isEqualTo(200);
             assertThat(JSON.readTree(loaded.body())).isEqualTo(body);
-            assertThat(send(client, request("/api/orders/" + id, key()).GET().build()).statusCode()).isEqualTo(404);
-            assertThat(send(client, request("/api/orders/" + id, null).GET().build()).statusCode()).isEqualTo(404);
+            assertThat(send(client, request("/api/orders/" + id, key()).GET().build()).statusCode()).isEqualTo(200);
+            assertThat(send(client, request("/api/orders/" + id, null).GET().build()).statusCode()).isEqualTo(200);
 
             var replay = send(client, post(key, CHECKOUT));
             assertThat(replay.statusCode()).isEqualTo(200);
@@ -101,8 +103,37 @@ class CheckoutIT {
     }
 
     @Test
+    void requiresLoginAndChargesTheCartOnceAtServerPrices() throws Exception {
+        String key = key();
+        String cart = CHECKOUT.replace("\"productId\":1", "\"productIds\":[2,1]");
+        when(gateway.createPayment(anyLong(), any())).thenAnswer(call ->
+            new FakePaymentGateway().createPayment(call.getArgument(0), call.getArgument(1)));
+        try (var guest = HttpClient.newHttpClient()) {
+            assertThat(send(guest, request("/api/products", null).GET().build()).statusCode()).isEqualTo(401);
+            assertThat(send(guest, post(key, cart)).statusCode()).isEqualTo(401);
+            verifyNoInteractions(gateway);
+        }
+        try (var client = authenticatedClient()) {
+            assertThat(send(client, post(key, cart.replace("[2,1]", "[1,1]"))).statusCode()).isEqualTo(400);
+            assertThat(send(client, post(key, cart.replace("[2,1]", "[1,999]"))).statusCode()).isEqualTo(404);
+            var created = send(client, post(key, cart));
+            assertThat(created.statusCode()).isEqualTo(201);
+            var order = JSON.readTree(created.body());
+            assertThat(order.get("amountCents").asLong()).isEqualTo(4980);
+            assertThat(order.get("items").size()).isEqualTo(2);
+            assertThat(order.get("items").get(0).get("priceCents").asLong()).isEqualTo(1990);
+            var replay = send(client, post(key, cart.replace("[2,1]", "[1,2]")));
+            assertThat(replay.statusCode()).isEqualTo(200);
+            assertThat(JSON.readTree(replay.body())).isEqualTo(order);
+            var history = send(client, request("/api/orders", null).GET().build());
+            assertThat(JSON.readTree(history.body()).get("orders").get(0).get("itemCount").asInt()).isEqualTo(2);
+            verify(gateway).createPayment(4980L, UUID.fromString(order.get("id").asText()));
+        }
+    }
+
+    @Test
     void rejectsInvalidCheckoutInputsBeforeCallingGateway() throws Exception {
-        try (var client = HttpClient.newHttpClient()) {
+        try (var client = authenticatedClient()) {
             assertThat(send(client, post(null, CHECKOUT)).statusCode()).isEqualTo(400);
             assertThat(send(client, post("short-key", CHECKOUT)).statusCode()).isEqualTo(400);
             assertThat(send(client, post(key(), CHECKOUT.replace("teste@example.test", "invalid"))).statusCode())
@@ -121,7 +152,7 @@ class CheckoutIT {
             .thenThrow(new GatewayException(GatewayException.Reason.TIMEOUT));
 
         String key = key();
-        try (var client = HttpClient.newHttpClient()) {
+        try (var client = authenticatedClient()) {
             assertThat(send(client, post(key, CHECKOUT)).statusCode()).isEqualTo(504);
             assertThat(send(client, post(key, CHECKOUT)).statusCode()).isEqualTo(504);
             var orderId = ArgumentCaptor.forClass(UUID.class);
@@ -146,7 +177,7 @@ class CheckoutIT {
         });
 
         String key = key();
-        try (var client = HttpClient.newHttpClient()) {
+        try (var client = authenticatedClient()) {
             var first = client.sendAsync(post(key, CHECKOUT), HttpResponse.BodyHandlers.ofString());
             try {
                 assertThat(gatewayEntered.await(5, TimeUnit.SECONDS)).isTrue();
@@ -165,7 +196,7 @@ class CheckoutIT {
             new PaymentGateway.Result("approved-checkout", Optional.of(PaymentStatus.PAID), "test-pix"));
 
         String key = key();
-        try (var client = HttpClient.newHttpClient()) {
+        try (var client = authenticatedClient()) {
             var created = send(client, post(key, CHECKOUT));
             assertThat(created.statusCode()).isEqualTo(201);
             var id = JSON.readTree(created.body()).get("id").asText();
@@ -187,7 +218,7 @@ class CheckoutIT {
             new PaymentGateway.Result(paymentId, Optional.of(expected), null));
 
         String key = key();
-        try (var client = HttpClient.newHttpClient()) {
+        try (var client = authenticatedClient()) {
             var created = JSON.readTree(send(client, post(key, CHECKOUT)).body());
             String path = "/api/orders/" + created.get("id").asText();
             assertThat(send(client, simulate(path, key(), action)).statusCode()).isEqualTo(404);
@@ -219,7 +250,7 @@ class CheckoutIT {
             .thenReturn(new PaymentGateway.Result(paymentId, Optional.of(PaymentStatus.CANCELED), null));
 
         String key = key();
-        try (var client = HttpClient.newHttpClient()) {
+        try (var client = authenticatedClient()) {
             var created = JSON.readTree(send(client, post(key, CHECKOUT)).body());
             String path = "/api/orders/" + created.get("id").asText();
             assertThat(send(client, simulate(path, key, "approve")).statusCode()).isEqualTo(504);
@@ -244,7 +275,7 @@ class CheckoutIT {
         });
 
         String key = key();
-        try (var client = HttpClient.newHttpClient()) {
+        try (var client = authenticatedClient()) {
             var created = JSON.readTree(send(client, post(key, CHECKOUT)).body());
             String path = "/api/orders/" + created.get("id").asText();
             var first = client.sendAsync(simulate(path, key, "approve"), HttpResponse.BodyHandlers.ofString());
@@ -292,7 +323,7 @@ class CheckoutIT {
             String path = "/api/orders/" + id;
             assertThat(send(owner, request(path, null).GET().build()).statusCode()).isEqualTo(200);
             assertThat(send(guest, request(path, key).GET().build()).statusCode()).isEqualTo(404);
-            assertThat(send(guest, post(key, CHECKOUT)).statusCode()).isEqualTo(409);
+            assertThat(send(guest, post(key, CHECKOUT)).statusCode()).isEqualTo(401);
             assertThat(send(guest, simulate(path, key, "approve")).statusCode()).isEqualTo(404);
             var history = send(owner, request("/api/orders", null).GET().build());
             assertThat(history.statusCode()).isEqualTo(200);
@@ -338,13 +369,33 @@ class CheckoutIT {
     }
 
     private HttpRequest simulate(String path, String key, String action) {
-        return request(path + "/simulate", key).header("Content-Type", "application/json")
+        return checkoutRequest(path + "/simulate", key).header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString("{\"action\":\"" + action + "\"}")).build();
     }
 
     private HttpRequest post(String key, String body) {
-        return request("/api/orders", key).header("Content-Type", "application/json")
+        return checkoutRequest("/api/orders", key).header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+    }
+
+    private HttpClient authenticatedClient() throws Exception {
+        checkoutCookies = new CookieManager();
+        var client = HttpClient.newBuilder().cookieHandler(checkoutCookies).build();
+        try {
+            var credentials = credentials(key());
+            assertThat(send(client, request("/api/auth/session", null).GET().build()).statusCode()).isEqualTo(200);
+            assertThat(accountPost(client, "register", credentials, csrf(checkoutCookies)).statusCode()).isEqualTo(201);
+            assertThat(accountPost(client, "login", credentials, csrf(checkoutCookies)).statusCode()).isEqualTo(200);
+            return client;
+        } catch (Exception | AssertionError failure) {
+            client.close();
+            throw failure;
+        }
+    }
+
+    private HttpRequest.Builder checkoutRequest(String path, String key) {
+        var builder = request(path, key);
+        return checkoutCookies == null ? builder : builder.header("X-XSRF-TOKEN", csrf(checkoutCookies));
     }
 
     private HttpRequest.Builder request(String path, String key) {

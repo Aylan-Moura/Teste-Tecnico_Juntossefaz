@@ -57,6 +57,22 @@ main {
   width: min(100%, 42rem);
   margin-inline: auto;
 }
+.catalog-cart {
+  margin-bottom: 0.85rem;
+}
+.cart-items {
+  padding: 0;
+  margin: 0 0 1rem;
+  list-style: none;
+}
+.cart-items li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
 .product-info,
 .product-action,
 .checkout-heading,
@@ -188,6 +204,7 @@ form > p {
   .navigation button {
     flex: 1 1 0;
     padding-inline: 0.3rem;
+    white-space: normal;
   }
   .product-action {
     width: 100%;

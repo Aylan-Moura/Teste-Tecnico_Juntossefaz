@@ -1,7 +1,11 @@
 <section class="panel account" aria-labelledby="account-title">
   <div class="account-heading">
     <h2 id="account-title" tabindex="-1">Minha conta</h2>
-    <p>Entre para acompanhar seus pedidos e consultar o histórico de compras.</p>
+    @if (email()) {
+      <p>Consulte o histórico de compras da sua conta.</p>
+    } @else {
+      <p>Entre ou crie uma conta para acessar o catálogo e comprar.</p>
+    }
   </div>
   <div class="account-content">
     @if (email(); as signedInEmail) {
@@ -31,7 +35,13 @@
           @for (order of result.orders; track order.id) {
             <li class="product">
               <div>
-                <h4>{{ order.productName }}</h4>
+                <h4>
+                  {{
+                    (order.itemCount ?? 1) > 1
+                      ? 'Pedido com ' + order.itemCount + ' produtos'
+                      : order.productName
+                  }}
+                </h4>
                 <p>{{ labels[order.status] }} · {{ order.createdAt | date: 'short' }}</p>
               </div>
               <strong>{{ order.amountCents / 100 | currency: order.currency }}</strong>

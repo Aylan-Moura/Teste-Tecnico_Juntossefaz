@@ -8,23 +8,26 @@
     >
       <span class="brand-mark" aria-hidden="true"></span> Loja Pix
     </a>
-    <div class="navigation" role="tablist" aria-label="Seções da loja">
-      @for (tab of tabs; track tab.id; let index = $index) {
-        <button
-          #tabButton
-          type="button"
-          role="tab"
-          [id]="tab.id + '-tab'"
-          [attr.aria-controls]="tab.id + '-panel'"
-          [attr.aria-selected]="activeTab() === tab.id"
-          [attr.tabindex]="activeTab() === tab.id ? 0 : -1"
-          (click)="activeTab.set(tab.id)"
-          (keydown)="navigateTabs($event, index)"
-        >
-          {{ tab.label }}
-        </button>
-      }
-    </div>
+    @if (accountEmail()) {
+      <div class="navigation" role="tablist" aria-label="Seções da loja">
+        @for (tab of tabs; track tab.id; let index = $index) {
+          <button
+            #tabButton
+            type="button"
+            role="tab"
+            [id]="tab.id + '-tab'"
+            [attr.aria-controls]="tab.id + '-panel'"
+            [attr.aria-selected]="activeTab() === tab.id"
+            [attr.tabindex]="activeTab() === tab.id ? 0 : -1"
+            (click)="activeTab.set(tab.id)"
+            (keydown)="navigateTabs($event, index)"
+          >
+            {{ tab.label
+            }}{{ tab.id === 'cart' && cart().length ? ' (' + cart().length + ')' : '' }}
+          </button>
+        }
+      </div>
+    }
   </div>
 </header>
 
@@ -40,6 +43,14 @@
     >
       <app-store-intro />
       <h2 class="section-title" id="catalog-title" #catalogHeading tabindex="-1">Catálogo</h2>
+      @if (cart().length) {
+        <button type="button" class="secondary catalog-cart" (click)="openCart()">
+          Ver carrinho
+        </button>
+      }
+      @if (cart().length === 20) {
+        <p role="status">O carrinho aceita até 20 produtos diferentes.</p>
+      }
       @if (loading()) {
         <p role="status">Carregando produtos…</p>
       } @else if (catalogError()) {
@@ -48,7 +59,7 @@
       } @else {
         <ul class="catalog">
           @for (product of products(); track product.id) {
-            <li class="product" [class.selected]="selected()?.id === product.id">
+            <li class="product" [class.selected]="cartIds().has(product.id)">
               <div class="product-info">
                 <span class="product-icon" aria-hidden="true"><span></span></span>
                 <div class="product-copy">
@@ -61,14 +72,13 @@
                 <button
                   type="button"
                   class="secondary"
-                  [disabled]="sending()"
+                  [disabled]="sending() || cartIds().has(product.id) || cart().length === 20"
                   [attr.aria-label]="
-                    (selected()?.id === product.id ? 'Selecionado: ' : 'Escolher ') + product.name
+                    (cartIds().has(product.id) ? 'No carrinho: ' : 'Adicionar ') + product.name
                   "
-                  [attr.aria-pressed]="selected()?.id === product.id"
-                  (click)="selectProduct(product)"
+                  (click)="addToCart(product)"
                 >
-                  {{ selected()?.id === product.id ? 'Selecionado' : 'Escolher' }}
+                  {{ cartIds().has(product.id) ? 'No carrinho' : 'Adicionar' }}
                 </button>
               </div>
             </li>
@@ -76,6 +86,47 @@
             <li>Nenhum produto disponível no momento.</li>
           }
         </ul>
+      }
+    </section>
+
+    <section
+      class="panel checkout"
+      id="cart-panel"
+      role="tabpanel"
+      aria-labelledby="cart-tab"
+      [hidden]="activeTab() !== 'cart'"
+      tabindex="0"
+    >
+      <h2 #cartHeading tabindex="-1">Carrinho</h2>
+      @if (cart().length) {
+        <ul class="cart-items">
+          @for (product of cart(); track product.id) {
+            <li>
+              <div>
+                <strong>{{ product.name }}</strong>
+                <p>{{ price(product.priceCents) }}</p>
+              </div>
+              <button
+                type="button"
+                class="secondary"
+                [disabled]="sending()"
+                [attr.aria-label]="'Remover ' + product.name"
+                (click)="removeFromCart(product.id)"
+              >
+                Remover
+              </button>
+            </li>
+          }
+        </ul>
+        <div class="summary">
+          <strong>Total do carrinho</strong><strong>{{ price(cartTotal()) }}</strong>
+        </div>
+        <button type="button" class="submit" [disabled]="sending()" (click)="openCheckout()">
+          Ir para o checkout
+        </button>
+      } @else {
+        <p>Seu carrinho está vazio.</p>
+        <button type="button" class="secondary" (click)="openCatalog()">Ver catálogo</button>
       }
     </section>
 
@@ -92,16 +143,22 @@
         <h2 id="checkout-title" #panelHeading tabindex="-1">{{ panelTitle() }}</h2>
       </div>
       @if (receipt(); as checkout) {
+        @if (checkout.order.amountCents !== undefined) {
+          <div class="summary">
+            <strong>Total do pedido</strong><strong>{{ price(checkout.order.amountCents) }}</strong>
+          </div>
+        }
         <app-order-status [initialOrder]="checkout.order" [checkoutKey]="checkout.key" />
         <button type="button" class="secondary" (click)="returnToCatalog()">
           Voltar ao catálogo
         </button>
-      } @else if (selected(); as product) {
+      } @else if (cart().length) {
         <div class="summary">
           <div>
-            <span>Total do pedido</span><strong>{{ product.name }}</strong>
+            <span>Total do pedido</span
+            ><strong>{{ cart().length }} {{ cart().length === 1 ? 'produto' : 'produtos' }}</strong>
           </div>
-          <strong>{{ price(product.priceCents) }}</strong>
+          <strong>{{ price(cartTotal()) }}</strong>
         </div>
         <p>Use dados fictícios. O pagamento é simulado.</p>
         <form [formGroup]="form" (ngSubmit)="submit()">
@@ -158,14 +215,14 @@
           }
         </form>
       } @else {
-        <p>Escolha um produto do catálogo para começar. O checkout gera um Pix simulado.</p>
-        <button type="button" class="secondary" (click)="openCatalog()">Ver catálogo</button>
+        <p>Adicione produtos ao carrinho para gerar um Pix simulado.</p>
+        <button type="button" class="secondary" (click)="openCart()">Ver carrinho</button>
       }
     </section>
     <section
       id="account-panel"
-      role="tabpanel"
-      aria-labelledby="account-tab"
+      [attr.role]="accountEmail() ? 'tabpanel' : null"
+      [attr.aria-labelledby]="accountEmail() ? 'account-tab' : 'account-title'"
       [hidden]="activeTab() !== 'account'"
       tabindex="0"
     >
