@@ -1,20 +1,44 @@
 <header class="topbar">
   <div class="wrap topbar-inner">
-    <a class="brand" href="./" aria-label="Loja Pix, início">
+    <a
+      class="brand"
+      href="./"
+      aria-label="Loja Pix, início"
+      (click)="$event.preventDefault(); openCatalog()"
+    >
       <span class="brand-mark" aria-hidden="true"></span> Loja Pix
     </a>
-    <nav class="navigation" aria-label="Navegação principal">
-      <a class="catalog-link" href="#catalog-title">Catálogo</a>
-      <a class="account-link" href="#account-title">Minha conta</a>
-    </nav>
+    <div class="navigation" role="tablist" aria-label="Seções da loja">
+      @for (tab of tabs; track tab.id; let index = $index) {
+        <button
+          #tabButton
+          type="button"
+          role="tab"
+          [id]="tab.id + '-tab'"
+          [attr.aria-controls]="tab.id + '-panel'"
+          [attr.aria-selected]="activeTab() === tab.id"
+          [attr.tabindex]="activeTab() === tab.id ? 0 : -1"
+          (click)="activeTab.set(tab.id)"
+          (keydown)="navigateTabs($event, index)"
+        >
+          {{ tab.label }}
+        </button>
+      }
+    </div>
   </div>
 </header>
 
 <main class="wrap">
-  <app-store-intro />
-
-  <div class="layout">
-    <section aria-labelledby="catalog-title" [attr.aria-busy]="loading()">
+  <div class="tab-panels">
+    <section
+      id="catalog-panel"
+      role="tabpanel"
+      aria-labelledby="catalog-tab"
+      [hidden]="activeTab() !== 'catalog'"
+      [attr.aria-busy]="loading()"
+      tabindex="0"
+    >
+      <app-store-intro />
       <h2 class="section-title" id="catalog-title" #catalogHeading tabindex="-1">Catálogo</h2>
       @if (loading()) {
         <p role="status">Carregando produtos…</p>
@@ -55,7 +79,14 @@
       }
     </section>
 
-    <section class="panel checkout" aria-labelledby="checkout-title">
+    <section
+      class="panel checkout"
+      id="checkout-panel"
+      role="tabpanel"
+      aria-labelledby="checkout-tab"
+      [hidden]="activeTab() !== 'checkout'"
+      tabindex="0"
+    >
       <div class="checkout-heading">
         <span class="checkout-icon" aria-hidden="true"><span class="brand-mark"></span></span>
         <h2 id="checkout-title" #panelHeading tabindex="-1">{{ panelTitle() }}</h2>
@@ -128,12 +159,21 @@
         </form>
       } @else {
         <p>Escolha um produto do catálogo para começar. O checkout gera um Pix simulado.</p>
+        <button type="button" class="secondary" (click)="openCatalog()">Ver catálogo</button>
       }
     </section>
+    <section
+      id="account-panel"
+      role="tabpanel"
+      aria-labelledby="account-tab"
+      [hidden]="activeTab() !== 'account'"
+      tabindex="0"
+    >
+      <app-account
+        [locked]="sending()"
+        [(busy)]="accountBusy"
+        (sessionChanged)="updateAccount($event)"
+      />
+    </section>
   </div>
-  <app-account
-    [locked]="sending()"
-    [(busy)]="accountBusy"
-    (sessionChanged)="updateAccount($event)"
-  />
 </main>

@@ -35,7 +35,7 @@ describe('Checkout Pix', () => {
     });
     fixture.detectChanges();
     expect(page.querySelector('[role="alert"]')?.textContent).toContain('carregar o catálogo');
-    page.querySelector<HTMLButtonElement>('button')?.click();
+    page.querySelector<HTMLButtonElement>('#catalog-panel button')?.click();
     http.expectOne('/api/products').flush([product]);
     fixture.detectChanges();
     expect(page.textContent).toContain(product.name);
@@ -47,6 +47,32 @@ describe('Checkout Pix', () => {
     http.expectOne('/api/products').flush([]);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Nenhum produto disponível');
+  });
+
+  it('alterna os painéis com o teclado e preserva os dados do checkout', () => {
+    const fixture = open();
+    const page: HTMLElement = fixture.nativeElement;
+    http.expectOne('/api/products').flush([product]);
+    fixture.detectChanges();
+    const tabs = Array.from(page.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    expect(tabs.map((tab) => tab.textContent?.trim())).toEqual([
+      'Catálogo',
+      'Checkout Pix',
+      'Minha conta',
+    ]);
+    expect(page.querySelectorAll('[role="tabpanel"]:not([hidden])')).toHaveLength(1);
+    fixture.componentInstance.selectProduct(product);
+    fixture.componentInstance.form.controls.payerName.setValue('Pessoa Teste');
+    fixture.detectChanges();
+    expect(tabs[1].getAttribute('aria-selected')).toBe('true');
+    tabs[1].focus();
+    tabs[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.detectChanges();
+    expect(tabs[2].getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(tabs[2]);
+    tabs[1].click();
+    fixture.detectChanges();
+    expect(page.querySelector<HTMLInputElement>('#payer-name')?.value).toBe('Pessoa Teste');
   });
 
   it('identifica a escolha no catálogo e mostra o total no checkout', () => {

@@ -1,5 +1,15 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  computed,
+  inject,
+  signal,
+  viewChild,
+  viewChildren,
+} from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { Account } from './account';
@@ -21,6 +31,12 @@ interface CheckoutRequest {
 }
 
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const tabs = [
+  { id: 'catalog', label: 'Catálogo' },
+  { id: 'checkout', label: 'Checkout Pix' },
+  { id: 'account', label: 'Minha conta' },
+] as const;
+type Tab = (typeof tabs)[number]['id'];
 
 @Component({
   imports: [ReactiveFormsModule, OrderStatus, Account, StoreIntro],
@@ -29,6 +45,7 @@ const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: '
   templateUrl: './app.html',
 })
 export class App {
+  private readonly injector = inject(Injector);
   private readonly http = inject(HttpClient);
   private readonly account = viewChild.required(Account);
   private readonly accountEmail = signal<string | null>(null);
@@ -37,7 +54,10 @@ export class App {
     viewChild.required<ElementRef<HTMLHeadingElement>>('panelHeading');
   private readonly catalogHeading =
     viewChild.required<ElementRef<HTMLHeadingElement>>('catalogHeading');
+  private readonly tabButtons = viewChildren<ElementRef<HTMLButtonElement>>('tabButton');
 
+  protected readonly tabs = tabs;
+  protected readonly activeTab = signal<Tab>('catalog');
   protected readonly products = signal<Product[]>([]);
   protected readonly loading = signal(false);
   protected readonly catalogError = signal(false);
@@ -79,14 +99,52 @@ export class App {
     this.selected.set(product);
     this.checkoutError.set('');
     this.receipt.set(null);
-    this.panelHeading().nativeElement.focus();
+    this.openPanel('checkout', this.panelHeading());
   }
 
   protected returnToCatalog(): void {
     this.selected.set(null);
     this.checkoutError.set('');
     this.receipt.set(null);
-    this.catalogHeading().nativeElement.focus();
+    this.openCatalog();
+  }
+
+  protected openCatalog(): void {
+    this.openPanel('catalog', this.catalogHeading());
+  }
+
+  protected navigateTabs(event: KeyboardEvent, index: number): void {
+    const last = tabs.length - 1;
+    let next: number;
+    switch (event.key) {
+      case 'ArrowLeft':
+        next = index === 0 ? last : index - 1;
+        break;
+      case 'ArrowRight':
+        next = index === last ? 0 : index + 1;
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = last;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    this.activeTab.set(tabs[next].id);
+    this.tabButtons()[next].nativeElement.focus();
+  }
+
+  private openPanel(tab: Tab, heading: ElementRef<HTMLHeadingElement>): void {
+    this.activeTab.set(tab);
+    afterNextRender(
+      () => {
+        if (this.activeTab() === tab) heading.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected updateAccount(email: string | null): void {
@@ -139,7 +197,7 @@ export class App {
         next: (order) => {
           this.receipt.set({ order, key });
           this.form.reset();
-          this.panelHeading().nativeElement.focus();
+          if (this.activeTab() === 'checkout') this.panelHeading().nativeElement.focus();
         },
         error: (error: HttpErrorResponse) => {
           if (error.status === 401) this.account().refreshSession();
