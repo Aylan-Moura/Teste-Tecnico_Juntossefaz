@@ -6,7 +6,7 @@ import { App } from './app';
 
 const product = { id: 7, name: 'Guia digital', description: 'Um guia prático.', priceCents: 3990 };
 
-describe('Checkout Pix', () => {
+describe('Pagamento', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
@@ -59,7 +59,7 @@ describe('Checkout Pix', () => {
     expect(tabs.map((tab) => tab.textContent?.trim())).toEqual([
       'Catálogo',
       'Carrinho',
-      'Checkout Pix',
+      'Pagamento',
       'Minha conta',
     ]);
     expect(page.querySelectorAll('[role="tabpanel"]:not([hidden])')).toHaveLength(1);

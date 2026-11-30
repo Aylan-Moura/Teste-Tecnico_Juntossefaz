@@ -34,7 +34,7 @@ const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: '
 const tabs = [
   { id: 'catalog', label: 'Catálogo' },
   { id: 'cart', label: 'Carrinho' },
-  { id: 'checkout', label: 'Checkout Pix' },
+  { id: 'checkout', label: 'Pagamento' },
   { id: 'account', label: 'Minha conta' },
 ] as const;
 type Tab = (typeof tabs)[number]['id'];
@@ -73,7 +73,7 @@ export class App {
   protected readonly checkoutError = signal('');
   protected readonly receipt = signal<{ order: OrderReceipt; key: string } | null>(null);
   protected readonly panelTitle = computed(() =>
-    this.receipt() ? 'Pedido recebido' : 'Checkout Pix',
+    this.receipt() ? 'Pedido recebido' : 'Pagamento',
   );
 
   readonly form = inject(FormBuilder).nonNullable.group({
